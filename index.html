@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daycare Check-In</title>
+<meta name="claude:search" content="A friendly daycare app for a childcare center. Staff keep a roster of children, mark attendance on a colorful board, and open each child's file. Parents tap their child's picture, tap their name and sign with a finger at every drop-off and pick-up, and each day's signed sheet downloads as a PDF or spreadsheet. Uploaded documents are scanned for children's names and filed to the right child. Also called a child care sign-in sheet, attendance tracker or check-in kiosk.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, cheerful, calm — a classroom front desk, big obvious buttons.
+   IDEA: the cubby wall by the door: one colourful cubby per child.
+   PICTURE: the grid of child cubbies is the picture on every screen.
+   COLOUR and TYPE: crayon blue dominant, sunflower yellow support, tomato accent; Fredoka + Nunito.
+   LAYOUT: top bar with tabs, one working area below; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#151820);--card:light-dark(#fff,#20242f);--ink:light-dark(#1c2333,#f4f1ea);--mute:light-dark(#5c6577,#a9afbd);--line:light-dark(#ecdfc6,#333849);--blue:light-dark(#2563d9,#6f9dff);--sun:#ffc533;--red:light-dark(#e2492b,#ff7a5c);--go:light-dark(#1f8a52,#4fd08b);--soft:light-dark(#eaf1ff,#24304a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:8px 16px;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn-blue{background:var(--blue);border-color:var(--blue);color:#fff}.btn-go{background:var(--go);border-color:var(--go);color:#fff}.btn-red{color:var(--red)}
+input,select,textarea{width:100%;min-height:44px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px}
+label{font-weight:700;font-size:14px;display:grid;gap:4px}
+.mute{color:var(--mute)}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<style>
+.top{background:var(--blue);color:#fff;padding:14px max(4vw,16px) 0}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.brand h1{font-size:clamp(24px,4vw,34px)}.brand .date{opacity:.9;font-weight:700}
+.logo{width:44px;height:44px;flex:none}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:12px}
+nav a{flex:none;color:#fff;text-decoration:none;font-weight:800;padding:10px 16px 12px;border-radius:14px 14px 0 0;opacity:.85}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+</style>
+<header class="top" id="top">
+ <div class="brand">
+  <div style="display:flex;align-items:center;gap:12px">
+   <svg class="logo" viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="15" width="38" height="26" rx="6" fill="#ffc533"/><path d="M22 3 L41 17 H3 Z" fill="#ff7a5c"/><rect x="17" y="26" width="10" height="15" rx="3" fill="#2563d9"/><circle cx="10" cy="26" r="3.5" fill="#fff"/><circle cx="34" cy="26" r="3.5" fill="#fff"/></svg>
+   <h1 id="cname">Daycare</h1>
+  </div>
+  <div class="date" id="today"></div>
+ </div>
+ <nav id="nav">
+  <a href="#today">Today</a><a href="#checkin">Parent sign in/out</a><a href="#kids">Kids</a><a href="#upload">Upload files</a><a href="#history">Sign-in sheets</a>
+ </nav>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 60px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head h2{font-size:clamp(26px,3.6vw,40px)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px;background:var(--soft);white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
+.cub{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;display:grid;gap:10px;position:relative}
+.cub.here{border-color:var(--go);box-shadow:0 4px 0 color-mix(in srgb,var(--go) 35%,transparent)}
+.cub.out{opacity:.82}
+.who{display:flex;gap:12px;align-items:center}
+.av{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;font:600 22px Fredoka,sans-serif;color:#1c2333;flex:none}
+.who b{font-size:18px;display:block;line-height:1.2}
+.st{font-weight:800;font-size:14px}.st.here{color:var(--go)}.st.out{color:var(--mute)}.st.no{color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1}
+.empty{border:3px dashed var(--line);border-radius:20px;padding:40px 20px;text-align:center}
+.sample{font-size:13px;color:var(--mute);margin:-8px 0 14px}
+</style>
+<main id="app"></main>
+
+<style>
+.kiosk .cub{cursor:pointer;place-items:center;text-align:center;padding:22px 12px;min-height:44px}
+.class{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}
+.tile{display:grid;justify-items:center;align-content:start;gap:8px;padding:18px 10px 14px;border-radius:22px;border:3px solid var(--line);background:var(--card);text-align:center;transition:transform .15s}
+.tile:hover{transform:translateY(-3px)}.tile .av{width:96px;height:96px;border-radius:28px;font-size:36px}.tile b{font-size:18px;line-height:1.2}.tile .st{font-size:13px}
+.tile .clk{font:600 18px Fredoka,sans-serif;font-variant-numeric:tabular-nums}.tile .hrs{font-size:14px;color:var(--ink)}.st.abs{color:var(--mute)}.tile.abs .av{opacity:.45;filter:grayscale(.7)}
+.tile.here{border-color:var(--go);box-shadow:0 4px 0 color-mix(in srgb,var(--go) 35%,transparent)}.tile.out .av{opacity:.6}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choice.one{grid-template-columns:1fr}.choice button{min-height:110px;font-size:24px;font-family:Fredoka;border-radius:20px}
+.kiosk .av{width:88px;height:88px;border-radius:26px;font-size:34px}
+.kiosk .cub:hover{transform:translateY(-3px)}.cub{transition:transform .15s}
+.veil{position:fixed;inset:0;background:rgb(10 14 25/.55);display:grid;place-items:center;padding:16px;z-index:9}
+.sheet{background:var(--card);border-radius:24px;padding:clamp(18px,3vw,30px);width:min(560px,100%);max-height:92vh;overflow:auto;display:grid;gap:14px}
+.sheet h3{font-size:28px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{min-height:56px;font-size:18px}.seg .on{background:var(--sun);border-color:#e0a800;color:#1c2333}
+.sigbox{position:relative;border:3px dashed var(--blue);border-radius:16px;background:#fff;touch-action:none;aspect-ratio:5/2;width:100%}
+.sigbox canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.sigbox span{position:absolute;left:14px;bottom:10px;color:#8a93a6;font-weight:700;pointer-events:none}
+.sigbox .x{position:absolute;left:12px;right:12px;bottom:34px;border-bottom:2px solid #d5dbe6;pointer-events:none}
+.sig{width:120px;height:48px;background:#fff;border-radius:8px;border:1px solid var(--line);display:block}
+.visits td{vertical-align:middle}.visits .tm{white-space:nowrap;font-variant-numeric:tabular-nums}.absrow td{color:var(--mute)}.absrow td b{color:var(--ink)}
+.days{display:grid;gap:8px}.day{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px}.day b{flex:1;min-width:160px}
+.banner{background:color-mix(in srgb,var(--sun) 30%,var(--card));border:2px solid #e0a800;border-radius:16px;padding:12px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px;font-weight:700}
+.msg{border-radius:14px;padding:10px 14px;font-weight:700;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.big-ok{text-align:center;display:grid;gap:10px;place-items:center}.big-ok svg{width:96px;height:96px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.form .wide{grid-column:1/-1}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}}
+.drop{border:3px dashed var(--blue);border-radius:24px;padding:36px 20px;text-align:center;background:var(--soft);display:grid;gap:10px;place-items:center}
+.drop.over{background:color-mix(in srgb,var(--sun) 35%,var(--soft))}
+.q{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+@media(max-width:700px){.q{grid-template-columns:minmax(0,1fr)}}
+.fn{font-weight:800;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--mute)}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.docs a{color:var(--blue);font-weight:800}
+.tools{display:flex;gap:8px;flex-wrap:wrap}.tools button{background:rgb(255 255 255/.16);border-color:rgb(255 255 255/.4);color:#fff;min-height:40px;padding:6px 14px}
+body.parent nav{display:none}body.parent .top{padding-bottom:14px}
+.code{font:600 32px Fredoka,sans-serif;text-align:center;letter-spacing:.3em}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:800;z-index:10;max-width:90vw}
+</style>
+<div id="modal"></div><div id="toast"></div>
+
+<script>
+{
+const KEY='daycare-cache-v2';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={center:'Daycare',cutoff:'13:00',lockMin:10,tcode:'',kids:[],log:[],saved:[],closed:[]};
+try{const L=JSON.parse(localStorage.getItem(KEY)||'null');if(L&&L.kids)S=Object.assign(S,L)}catch(e){}
+let ready=false;
+const COLORS=['#ffc533','#8fd3ff','#ffa38f','#b7e48c','#d7b8ff','#ffd1e8','#9ee7d8','#ffdd8a'];
+const pad2=n=>String(n).padStart(2,'0');
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+const todayKey=()=>dayKey(Date.now());
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const kid=id=>S.kids.find(k=>k.id===id);
+const full=k=>k.first+' '+k.last;
+const list=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
+const okPhoto=p=>typeof p==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p);
+const av=(k,i)=>okPhoto(k.photo)?`<img class="av" alt="" src="${k.photo}" style="object-fit:cover">`:`<div class="av" style="background:${COLORS[(i ?? S.kids.indexOf(k))%COLORS.length]}">${esc((k.first[0]||'')+(k.last[0]||''))}</div>`;
+function status(k,day=todayKey()){let last=null;for(const e of S.log)if(e.kid===k.id&&dayKey(e.t)===day)last=e;return last}
+function stLabel(e){if(!e)return['no','Not here yet'];if(e.type==='in')return['here','Here since '+tm(e.t)];if(e.type==='out')return['out','Went home '+tm(e.t)];return['abs',e.auto?'Absent · no sign-in by '+cutLabel():'Absent today']}
+/* hours stayed */
+const dur=ms=>{const m=Math.round(ms/60000);return Math.floor(m/60)+'h '+pad2(m%60)+'m'};
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/3600)+':'+pad2(Math.floor(s/60)%60)+':'+pad2(s%60)};
+const hrs=ms=>(ms/3600000).toFixed(2);
+function stays(day){const out={},per={};
+ for(const e of S.log.filter(e=>dayKey(e.t)===day).sort((a,b)=>a.t-b.t)){if(e.type==='absent')continue;const p=per[e.kid]||(per[e.kid]={ms:0,open:null});
+  if(e.type==='in'){if(p.open==null)p.open=e.t}else if(e.type==='out'&&p.open!=null){const d=e.t-p.open;p.ms+=d;out[e.id]=d;p.open=null}}
+ return{per,out}}
+/* automatic absent */
+const cutLabel=()=>{const[hh,mm]=(S.cutoff||'13:00').split(':').map(Number);return new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+function cutAt(day){const[y,mo,d]=day.split('-').map(Number),[hh,mm]=(S.cutoff||'13:00').split(':').map(Number);return new Date(y,mo-1,d,hh,mm).getTime()}
+async function autoAbsent(){if(!ready||!db||autoAbsent.busy)return;autoAbsent.busy=true;let n=0;const today=todayKey();
+ try{const mark=async day=>{for(const k of S.kids)if(!status(k,day)){await putEvent({id:'a'+day.replace(/-/g,'')+k.id,kid:k.id,name:full(k),type:'absent',t:cutAt(day),by:'Automatic',staff:true,auto:true});n++}};
+ for(const d of Object.keys(daysLive))if(d<today&&!S.closed.includes(d)){await mark(d);await putConfig({closed:{[d]:1}})}
+ if(Date.now()>=cutAt(today))await mark(today);
+ if(n){toast(n+' marked absent automatically');render()}}finally{autoAbsent.busy=false}}
+
+/* saving: a shared database, so nothing reloads */
+let db=null,assets=null,dbNote='';
+const daysLive={},daysOld={};
+function rebuildLog(){const all={...daysOld,...daysLive};S.log=Object.values(all).flatMap(d=>Object.values(d||{})).filter(e=>e&&e.kid&&e.t).sort((a,b)=>a.t-b.t)}
+function cache(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function toast(m){const t=$('#toast');t.innerHTML=`<div class="toast">${esc(m)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',2600)}
+function save(m){cache();if(m)toast(m);render()}
+const fail=e=>{const c=e&&e.code;toast(c==='quota_exceeded'?'Storage is full — download and clear old records':c==='invalid_argument'?'You can view but not change this app':'Couldn\'t save — check the internet and try again')};
+async function putKid(k){if(!db)return save();try{await db.doc('kids/'+k.id).set(JSON.parse(JSON.stringify(k)))}catch(e){fail(e)}}
+async function delKid(id){if(!db)return save();try{await db.doc('kids/'+id).delete()}catch(e){fail(e)}}
+async function putConfig(patch){for(const[k,v]of Object.entries(patch)){if(k==='saved'||k==='closed'){for(const d of Object.keys(v))if(!S[k].includes(d))S[k].push(d)}else S[k]=v}
+ if(!db)return save();const ref=db.doc('config/main');try{await ref.update(patch)}catch(e){if(e&&e.code==='invalid_argument'){try{await ref.set(cfgBody())}catch(x){fail(x)}}else fail(e)}}
+const cfgBody=()=>({center:S.center,cutoff:S.cutoff,lockMin:S.lockMin,tcode:S.tcode,saved:Object.fromEntries(S.saved.map(d=>[d,1])),closed:Object.fromEntries(S.closed.map(d=>[d,1]))});
+async function putEvent(e){const d=dayKey(e.t);(daysLive[d]=daysLive[d]||{})[e.id]=e;rebuildLog();
+ if(!db)return save();const ref=db.doc('days/'+d);
+ try{await ref.update({events:{[e.id]:e}})}catch(x){if(x&&x.code==='invalid_argument'){try{await ref.set({day:d,events:{...daysLive[d]}})}catch(y){fail(y)}}else fail(x)}
+ try{await db.doc('meta/days').update({days:{[d]:1}})}catch(x){try{await db.doc('meta/days').set({days:Object.fromEntries(allDays().map(k=>[k,1]))})}catch(y){}}}
+function addLog(k,type,by,staff,sig){const e={id:'e'+Date.now()+Math.random().toString(36).slice(2,5),kid:k.id,name:full(k),type,t:Date.now(),by,staff:!!staff};if(sig)e.sig=sig;putEvent(e);return e}
+let dayIndex=[];
+async function loadDay(d){if(!db||daysLive[d]||daysOld[d])return;try{const s=await db.doc('days/'+d).get();if(s.exists){daysOld[d]={...(s.data().events||{})};rebuildLog();render()}}catch(e){}}
+async function loadAllDays(){if(!db)return;try{const s=await db.collection('days').get();for(const x of s.docs)if(!daysLive[x.id])daysOld[x.id]={...(x.data().events||{})};rebuildLog()}catch(e){fail(e)}}
+if(window.claude&&window.claude.use){
+ window.claude.use('assets').then(a=>assets=a).catch(()=>{});
+ window.claude.use('db').then(d=>{db=d;if(!db){dbNote='Not connected — changes stay on this device only.';ready=true;render();return}
+  const got={k:0,c:0,d:0},done=()=>{if(!ready&&got.k&&got.c&&got.d){ready=true;dbNote='';clearTimeout(slow);render();setTimeout(autoAbsent,1500)}};
+  const slow=setTimeout(()=>{if(!ready){dbNote='Still connecting… showing the last saved copy.';render()}},10000);
+  const err=e=>{dbNote='Lost connection to the saved data. Reopen the app.';render()};
+  db.collection('kids').onSnapshot(s=>{S.kids=s.docs.map(x=>({...JSON.parse(JSON.stringify(x.data())),id:x.id})).sort((a,b)=>(a.order||0)-(b.order||0)||a.first.localeCompare(b.first));if(!s.metadata.fromCache)got.k=1;cache();done();render()},err);
+  db.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};Object.assign(S,{center:c.center||S.center,cutoff:c.cutoff||'13:00',lockMin:c.lockMin||10,tcode:c.tcode||'',saved:Object.keys(c.saved||{}),closed:Object.keys(c.closed||{})});
+   if(!s.metadata.fromCache){got.c=1;if(S.tcode&&!unlocked&&bootMode!=='teacher'&&mode==='teacher'){mode='parent'}}cache();done();render()},err);
+  const since=new Date(Date.now()-62*864e5),sinceKey=dayKey(since);
+  db.collection('days').where('day','>=',sinceKey).onSnapshot(s=>{for(const k of Object.keys(daysLive))delete daysLive[k];for(const x of s.docs)daysLive[x.id]={...(x.data().events||{})};rebuildLog();if(!s.metadata.fromCache)got.d=1;cache();done();render()},err);
+  db.doc('meta/days').onSnapshot(s=>{dayIndex=s.exists?Object.keys(s.data().days||{}):[];render()},()=>{});
+ }).catch(()=>{ready=true;dbNote='Not connected — changes stay on this device only.';render()});
+}else{ready=true;
+ /* running on its own (not inside Claude): start with a sample class the first time */
+ let had=false;try{had=!!localStorage.getItem(KEY)}catch(e){}
+ if(!had&&!S.kids.length){S.center='Little Sprouts Daycare';S.kids=[['Sofia','Martinez','Ana Martinez, Luis Martinez'],['Liam','Johnson','Keisha Johnson'],['Emma','Nguyen','Thao Nguyen'],['Noah','Kowalski','Anna Kowalski'],['Mia','Brown','Jessica Brown'],['Mateo','Garcia','Carmen Garcia']].map((x,i)=>({id:'k'+(i+1),first:x[0],last:x[1],room:i%2?'Ladybugs':'Bumblebees',dob:'',parents:x[2],phone:'',pickups:'',notes:'',docs:[],order:i+1}));cache()}
+}
+const isSample=()=>S.kids.some(k=>k.id==='k1'&&k.first==='Sofia')&&S.kids.some(k=>k.id==='k2'&&k.first==='Liam');
+
+/* views */
+const V={};
+let ST={per:{},out:{}};
+V.today=()=>{
+ const sts=S.kids.map(k=>status(k));
+ const here=sts.filter(e=>e&&e.type==='in').length,gone=sts.filter(e=>e&&e.type==='out').length,abs=sts.filter(e=>e&&e.type==='absent').length;
+ return `<div class="head"><h2>My class today</h2><div class="pills"><span class="pill">${here} here</span><span class="pill">${gone} went home</span><span class="pill">${S.kids.length-here-gone-abs} not here yet</span>${abs?`<span class="pill">${abs} absent</span>`:''}</div></div>
+ ${pendingDays().length?`<div class="banner"><span>📄 ${pendingDays().length} day${pendingDays().length>1?'s':''} of sign-in sheets not downloaded yet</span><a href="#history"><button class="btn-blue">Go download</button></a></div>`:''}
+ ${isSample()?'<p class="sample">Sample kids to show how it works. Edit or remove them in Kids.</p>':''}
+ <p class="mute" style="margin-top:-8px">Your whole class. Tap a child to check them in or out. Anyone not checked in by ${cutLabel()} is marked absent automatically.</p>
+ ${S.kids.length?`<div class="class">${(ST=stays(todayKey()),S.kids).map((k,i)=>{const e=status(k),[c,l]=stLabel(e);
+ const p=ST.per[k.id];let line=e?esc(l):'&nbsp;';
+ if(p&&p.open!=null)line=`Here · <span class="clk" data-since="${p.open}" data-base="${p.ms}">${clock(p.ms+Date.now()-p.open)}</span>`;
+ else if(e&&e.type==='out'&&p)line=`Went home ${tm(e.t)}<br><b class="hrs">${dur(p.ms)} today</b>`;
+ return `<button class="tile ${c}" data-act="kiosk" data-id="${k.id}">${av(k,i)}<b>${esc(full(k))}</b><span class="st ${c}">${line}</span></button>`}).join('')}</div>`:emptyKids()}`;
+};
+const emptyKids=()=>`<div class="empty"><h3>No kids yet</h3><p class="mute">Add your first child to get started.</p><button class="btn-blue" data-act="addkid">Add a child</button></div>`;
+
+V.checkin=()=>`<div class="kiosk"><div class="head"><h2>Hello! Tap your child 👋</h2><input id="ks" placeholder="Search a name" style="max-width:280px" value="${esc(kq)}"></div>
+ <div class="grid" id="kgrid">${kioskCards()}</div></div>`;
+let kq='';
+const kioskCards=()=>S.kids.map((k,i)=>({k,i})).filter(({k})=>full(k).toLowerCase().includes(kq.toLowerCase())).map(({k,i})=>{const [c,l]=stLabel(status(k));
+ return `<button class="cub ${c}" data-act="kiosk" data-id="${k.id}">${av(k,i)}<b style="font-size:20px">${esc(k.first)} ${esc(k.last[0]||'')}.</b><span class="st ${c}">${esc(l)}</span></button>`}).join('')||'<p class="mute">No match.</p>';
+
+V.kids=()=>`<div class="head"><h2>Kids</h2><button class="btn-blue" data-act="addkid">+ Add a child</button></div>
+ ${S.kids.length?`<div class="grid">${S.kids.map((k,i)=>`<div class="cub"><div class="who">${av(k,i)}<div><b>${esc(full(k))}</b><span class="mute">${esc(k.room)} · ${k.docs.length} file${k.docs.length===1?'':'s'}</span></div></div>${k.notes?`<div class="mute">${esc(k.notes)}</div>`:''}<div class="row"><button data-act="open" data-id="${k.id}">Open file</button></div></div>`).join('')}</div>`:emptyKids()}`;
+
+V.kid=id=>{const k=kid(id);if(!k)return V.kids();
+ const ev=S.log.filter(e=>e.kid===k.id).slice(-15).reverse();
+ return `<div class="head"><div class="who">${av(k)}<h2>${esc(full(k))}</h2></div><div class="row"><a href="#kids"><button>← All kids</button></a><button data-act="edit" data-id="${k.id}">Edit info</button></div></div>
+ <div class="two"><div class="panel"><h3>Info</h3>
+ <table><tbody>${[['Room',k.room],['Birthday',k.dob],['Parents',k.parents],['Phone',k.phone],['Can also pick up',k.pickups||'—'],['Notes / allergies',k.notes||'—']].map(([a,b])=>`<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+ <h3>Recent sign in/out</h3>${ev.length?`<table class="stack"><thead><tr><th>Day</th><th>Time</th><th>What</th><th>By</th></tr></thead><tbody>${ev.map(e=>`<tr><td>${esc(dayKey(e.t))}</td><td>${tm(e.t)}</td><td>${e.type==='in'?'Dropped off':e.type==='out'?'Picked up':'Absent'}</td><td>${esc(e.by)}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Nothing yet.</p>'}</div>
+ <div class="panel docs"><h3>Files</h3>${k.docs.length?`<table class="stack"><thead><tr><th>File</th><th>Added</th><th></th></tr></thead><tbody>${k.docs.slice().reverse().map(d=>`<tr><td>${d.url&&/^\/_blob\/|^https:\/\//.test(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>`:esc(d.name)+' <span class="mute">(name only)</span>'}</td><td>${esc(d.added)}</td><td><button class="btn-red" data-act="rmdoc" data-id="${k.id}" data-doc="${esc(d.id)}">Remove</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute">No files yet. Use Upload files and they land here automatically.</p>'}
+ <a href="#upload"><button class="btn-blue">Upload files</button></a></div></div>`;
+};
+
+V.upload=()=>`<div class="head"><h2>Upload files</h2><span class="mute">I read each file, find the child's name, and put it in their file.</span></div>
+ <label class="drop" id="drop"><svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true"><rect x="10" y="6" width="40" height="48" rx="6" fill="var(--card)" stroke="var(--blue)" stroke-width="3"/><path d="M30 40V20M21 28l9-9 9 9" stroke="var(--blue)" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+ <b style="font-size:20px">Drop files here or tap to choose</b><span class="mute">PDF, Word (.docx), text or CSV are read inside. Photos are matched by file name.</span>
+ <input type="file" id="fin" multiple hidden></label>
+ <div style="display:grid;gap:10px;margin-top:18px" id="queue">${queueHTML()}</div>`;
+let Q=[];
+const queueHTML=()=>!Q.length?'':`<div class="head" style="margin:0"><h3>${Q.length} file${Q.length>1?'s':''}</h3>${Q.some(q=>q.kid&&!q.done)?'<button class="btn-go" data-act="fileall">File all matched</button>':''}</div>`+Q.map((q,i)=>`<div class="q"><div><div class="fn">${esc(q.file.name)}</div><div class="mute" style="font-size:14px">${esc(q.why)}</div></div>
+ <select data-q="${i}" ${q.done?'disabled':''}><option value="">Choose a child…</option>${S.kids.map(k=>`<option value="${k.id}" ${q.kid===k.id?'selected':''}>${esc(full(k))}</option>`).join('')}</select>
+ ${q.done?`<span class="st here">✓ Filed</span>`:`<button class="btn-blue" data-act="fileone" data-q="${i}" ${q.kid&&!q.busy?'':'disabled'}>${q.busy?'Saving…':'File it'}</button>`}</div>`).join('');
+
+let histDay=todayKey();
+const what=e=>e.type==='in'?'Drop off':e.type==='out'?'Pick up':'Absent';
+const okPath=d=>typeof d==='string'&&/^[ML0-9 -]+$/.test(d);
+const sigSVG=d=>okPath(d)?`<svg class="sig" viewBox="0 0 500 200" role="img" aria-label="Signature"><path d="${d}" fill="none" stroke="#1c2333" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`:'<span class="mute">—</span>';
+const allDays=()=>[...new Set([...S.log.map(e=>dayKey(e.t)),...dayIndex])].sort().reverse();
+const pendingDays=()=>allDays().filter(d=>d<todayKey()&&!S.saved.includes(d));
+const prettyDay=d=>new Date(d+'T12:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+/* one row per visit: child, in + signature, out + signature, hours */
+function visits(day){const ev=S.log.filter(e=>dayKey(e.t)===day).sort((a,b)=>a.t-b.t);const by={};
+ for(const e of ev){const L=by[e.kid]||(by[e.kid]=[]);const open=L.length&&L[L.length-1].in&&!L[L.length-1].out&&!L[L.length-1].absent?L[L.length-1]:null;
+  if(e.type==='in')L.push({in:e});else if(e.type==='out'){if(open)open.out=e;else L.push({out:e})}else if(!L.some(v=>v.in||v.out))L.push({absent:e})}
+ for(const L of Object.values(by))if(L.some(v=>v.in||v.out))for(let x=L.length-1;x>=0;x--)if(L[x].absent)L.splice(x,1);
+ const ids=[...new Set([...S.kids.map(k=>k.id),...Object.keys(by)])];const rows=[];
+ for(const id of ids){const k=kid(id);const anyE=S.log.find(e=>e.kid===id&&e.name);const name=k?full(k):anyE?anyE.name:'(removed child)';const L=by[id];
+  if(!L){if(k&&day===todayKey())rows.push({name,none:true});continue}
+  for(const v of L){v.name=name;v.ms=v.in&&v.out?v.out.t-v.in.t:v.in&&!v.out&&day===todayKey()?Date.now()-v.in.t:null;rows.push(v)}}
+ return rows.sort((a,b)=>a.name.localeCompare(b.name)||((a.in||a.out||{}).t||0)-((b.in||b.out||{}).t||0))}
+function visitTable(day){const rows=visits(day);if(!rows.length)return '<p class="mute">No children on record.</p>';
+ const tot=rows.reduce((s,v)=>s+(v.in&&v.out?v.ms:0),0),present=new Set(rows.filter(v=>v.in).map(v=>v.name)).size;
+ return `<p class="mute" style="margin:0">${present} child${present===1?'':'ren'} attended · ${dur(tot)} total care time</p>
+ <table class="stack visits"><thead><tr><th>Child</th><th>Time in</th><th>Signature in</th><th>Time out</th><th>Signature out</th><th>Hours</th></tr></thead><tbody>${rows.map(v=>{
+  if(v.none||v.absent)return `<tr class="absrow"><td><b>${esc(v.name)}</b></td><td colspan="5">${v.absent&&v.absent.auto?'Absent · not signed in by '+cutLabel():v.absent?'Absent':day===todayKey()?'Not here yet':'Absent'}</td></tr>`;
+  return `<tr><td><b>${esc(v.name)}</b></td><td class="tm">${v.in?tm(v.in.t):'—'}</td><td>${v.in?sigSVG(v.in.sig):''}</td><td class="tm">${v.out?tm(v.out.t):v.in&&day===todayKey()?'<span class="st here">Still here</span>':'<span class="st no">Not signed out</span>'}</td><td>${v.out?sigSVG(v.out.sig):''}</td><td class="tm"><b>${v.ms!=null?dur(v.ms):'—'}</b></td></tr>`}).join('')}</tbody></table>`}
+V.history=()=>{const ev=S.log.filter(e=>dayKey(e.t)===histDay).sort((a,b)=>a.t-b.t);const sy=stays(histDay);const days=allDays();
+ return `<div class="head"><h2>Sign-in sheets</h2><input type="date" id="hd" value="${histDay}" style="max-width:200px"></div>
+ <div class="panel" style="margin-bottom:18px"><div class="head" style="margin:0"><h3>${esc(prettyDay(histDay))}</h3><div class="row"><button class="btn-blue" data-act="dlpdf" data-day="${histDay}" ${ev.length?'':'disabled'}>Download signed sheet (PDF)</button><button data-act="dlcsv" data-day="${histDay}" ${ev.length?'':'disabled'}>Download for Excel</button></div></div>
+ ${visitTable(histDay)}</div>
+ <div class="head"><h3>Every day on record</h3>${days.length?'<button data-act="dlall">Download everything for Excel</button>':''}</div>
+ <p class="mute" style="margin-top:-8px">Every sign-in and sign-out is kept here. Download each day's sheet to keep your own copy.</p>
+ <div class="days">${days.map(d=>{const n=S.log.filter(e=>dayKey(e.t)===d).length;return `<div class="day"><b>${esc(prettyDay(d))} <span class="mute" style="font-weight:600">· ${n} entr${n>1?'ies':'y'}</span></b>${S.saved.includes(d)?'<span class="st here">✓ Downloaded</span>':d<todayKey()?'<span class="st no">Not downloaded</span>':'<span class="st out">Today</span>'}<button data-act="dlpdf" data-day="${d}">PDF</button><button data-act="dlcsv" data-day="${d}">Excel</button></div>`}).join('')||'<p class="mute">No records yet.</p>'}</div>`};
+
+/* signature pad */
+function sigInit(){const c=$('#sigc');if(!c||c.dataset.on)return;c.dataset.on=1;
+ const fit=()=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;sigDraw()};fit();
+ let cur=null;const pt=ev=>{const r=c.getBoundingClientRect();return[Math.max(0,Math.min(500,Math.round((ev.clientX-r.left)/r.width*500))),Math.max(0,Math.min(200,Math.round((ev.clientY-r.top)/r.height*200)))]};
+ c.onpointerdown=ev=>{ev.preventDefault();c.setPointerCapture(ev.pointerId);cur=[pt(ev)];K.strokes.push(cur);K.err='';const m=document.querySelector('.sheet .msg');if(m)m.remove();sigDraw()};
+ c.onpointermove=ev=>{if(!cur)return;const p=pt(ev),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=3){cur.push(p);sigDraw()}};
+ c.onpointerup=c.onpointercancel=()=>{cur=null};
+}
+function sigDraw(){const c=$('#sigc');if(!c||!K)return;const x=c.getContext('2d'),s=c.width/500;x.clearRect(0,0,c.width,c.height);
+ x.lineWidth=3*s;x.lineCap=x.lineJoin='round';x.strokeStyle='#1c2333';
+ for(const st of K.strokes){x.beginPath();st.forEach((p,i)=>i?x.lineTo(p[0]*s,p[1]*s):x.moveTo(p[0]*s,p[1]*s));if(st.length===1)x.lineTo(st[0][0]*s+.5,st[0][1]*s);x.stroke()}
+ const sp=c.parentNode.querySelector('span');if(sp)sp.style.display=K.strokes.length?'none':''}
+const sigPath=st=>st.map(s=>'M'+s.map(p=>p[0]+' '+p[1]).join('L')).join('');
+const strokesOf=d=>okPath(d)?d.split('M').filter(Boolean).map(s=>s.split('L').map(p=>p.trim().split(' ').map(Number))):[];
+
+/* downloads */
+let dlNS=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>dlNS=d).catch(()=>{});
+async function offer(filename,data,day){
+ if(!dlNS){try{const blob=data instanceof Blob?data:new Blob([data],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);if(day&&!S.saved.includes(day))putConfig({saved:{[day]:1}});toast('Downloaded')}catch(e){toast('Couldn\'t download here')}return}
+ try{await dlNS.save({filename,data});if(day&&!S.saved.includes(day)){putConfig({saved:{[day]:1}});save('Saved to your downloads')}else toast('Saved to your downloads')}
+ catch(e){const c=e&&e.code;toast(c==='declined'?'Download cancelled':c==='rate_limited'?'One moment, then try again':'Couldn\'t download here')}
+}
+const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csvFor(days){const rows=[['Date','Child','Time in','Time out','Hours','Signed in','Signed out','Status']];
+ for(const d of days.slice().sort())for(const v of visits(d)){if(v.none||v.absent){rows.push([d,v.name,'','','','','','Absent']);continue}
+  rows.push([d,v.name,v.in?tm(v.in.t):'',v.out?tm(v.out.t):'',v.in&&v.out?hrs(v.ms):'',v.in&&v.in.sig?'Yes':'No',v.out&&v.out.sig?'Yes':'No',v.out?'Present':'Not signed out'])}
+ return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+async function pdfFor(day){
+ await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+ const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter',orientation:'landscape'});const rows=visits(day);
+ const X=[30,200,268,408,476,616,762],H=56;let y=0,pg=0;
+ const sig=(d,x,yy)=>{doc.setLineWidth(1.3);for(const st of strokesOf(d))for(let i=1;i<st.length;i++)doc.line(x+st[i-1][0]*.24,yy+st[i-1][1]*.24,x+st[i][0]*.24,yy+st[i][1]*.24)};
+ const header=()=>{if(pg++)doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(S.center,30,42);doc.setFontSize(12);doc.setFont('helvetica','normal');
+  doc.text('Daily attendance record  ·  '+prettyDay(day),30,62);doc.setFontSize(9);doc.text('Page '+pg,762,42,{align:'right'});
+  doc.setFillColor(235,241,255);doc.rect(30,78,732,24,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);
+  ['Child','Time in','Parent signature in','Time out','Parent signature out','Hours'].forEach((t,i)=>doc.text(t,X[i]+4,94));y=104};
+ header();
+ for(const v of rows){if(y+H>560)header();doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(0);
+  doc.setFont('helvetica','bold');doc.text(doc.splitTextToSize(v.name,160),X[0]+4,y+30);doc.setFont('helvetica','normal');
+  if(v.none||v.absent){doc.setTextColor(110);doc.text(v.absent&&v.absent.auto?'Absent (not signed in by '+cutLabel()+')':'Absent',X[1]+4,y+30);doc.setTextColor(0)}
+  else{if(v.in){doc.text(tm(v.in.t),X[1]+4,y+30);sig(v.in.sig,X[2]+4,y+4)}
+   if(v.out){doc.text(tm(v.out.t),X[3]+4,y+30);sig(v.out.sig,X[4]+4,y+4)}else{doc.setTextColor(180,40,30);doc.text('Not signed out',X[3]+4,y+30);doc.setTextColor(0)}
+   if(v.in&&v.out){doc.setFont('helvetica','bold');doc.text(dur(v.ms),X[5]+4,y+30)}}
+  doc.setDrawColor(210);doc.setLineWidth(.5);doc.line(30,y+H,762,y+H);for(const x of X.slice(1,-1))doc.line(x,y,x,y+H);doc.setDrawColor(0);y+=H}
+ const tot=rows.reduce((s,v)=>s+(v.in&&v.out?v.ms:0),0),present=new Set(rows.filter(v=>v.in).map(v=>v.name)).size,absent=rows.filter(v=>v.none||v.absent).length;
+ if(y+70>580)header();doc.setFontSize(10);doc.setFont('helvetica','bold');
+ doc.text(`Children present: ${present}    Absent: ${absent}    Total care time: ${dur(tot)}`,30,y+22);doc.setFont('helvetica','normal');
+ doc.text('Reviewed by (staff): ______________________________     Date: ______________',30,y+48);
+ doc.setFontSize(8);doc.setTextColor(120);doc.text('Generated '+new Date().toLocaleString(),762,y+48,{align:'right'});doc.setTextColor(0);
+ return doc.output('blob');
+}
+
+/* parent side / teacher side */
+let mode=null;try{mode=localStorage.getItem('daycare-mode')}catch(e){}
+const bootMode=mode;let unlocked=false;
+if(!S.tcode)mode='teacher';else if(mode!=='teacher')mode='parent';
+function setMode(m){mode=m;unlocked=m==='teacher';try{localStorage.setItem('daycare-mode',m)}catch(e){}modal('');K=null;location.hash=m==='parent'?'checkin':'today';render()}
+async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sprouts:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'p:'+s}}
+let lastTouch=Date.now();['pointerdown','keydown'].forEach(t=>addEventListener(t,()=>lastTouch=Date.now(),true));
+setInterval(()=>{if(mode==='teacher'&&S.tcode&&Date.now()-lastTouch>(S.lockMin||10)*60000)setMode('parent')},15000);
+function loginSheet(err){modal(`<h3>Teacher login</h3><p class="mute">Enter the teacher passcode to open the teacher side.</p><form id="lf" style="display:grid;gap:12px"><input id="lc" class="code" type="password" inputmode="numeric" autocomplete="off" aria-label="Teacher passcode">${err?'<div class="msg">That passcode didn\'t match.</div>':''}<div class="row"><button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Open teacher side</button></div></form>`);
+ $('#lc').focus();$('#lf').onsubmit=async ev=>{ev.preventDefault();if(await hash($('#lc').value)===S.tcode)setMode('teacher');else loginSheet(1)}}
+function settingsSheet(){modal(`<h3>Settings</h3><form id="sf" class="form">
+ <label class="wide">Daycare name<input name="center" value="${esc(S.center)}"></label>
+ <label>${S.tcode?'New teacher passcode':'Teacher passcode'}<input name="c1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${S.tcode?'Leave blank to keep':'At least 4 digits'}"></label>
+ <label>Type it again<input name="c2" type="password" inputmode="numeric" autocomplete="new-password"></label>
+ <label>Auto-absent time<input name="cutoff" type="time" value="${esc(S.cutoff||'13:00')}"></label>
+ <label>Lock to parent side after (minutes idle)<input name="lockMin" type="number" min="1" max="120" value="${S.lockMin||10}"></label>
+ <div id="serr" class="wide"></div>
+ <div class="row wide"><button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Save</button></div></form>`);
+ $('#sf').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  if(d.c1||!S.tcode){if(d.c1.length<4)return $('#serr').innerHTML='<div class="msg">Use at least 4 digits or letters.</div>';if(d.c1!==d.c2)return $('#serr').innerHTML='<div class="msg">The two passcodes don\'t match.</div>';S.tcode=await hash(d.c1)}
+  putConfig({center:d.center.trim()||S.center,cutoff:d.cutoff||'13:00',lockMin:Math.max(1,Math.min(120,+d.lockMin||10)),tcode:S.tcode});modal('');save('Settings saved')}}
+function render(){
+ let h=location.hash.slice(1)||(mode==='parent'?'checkin':'today');
+ document.body.classList.toggle('parent',mode==='parent');
+ if(mode==='parent'&&h!=='checkin'){h='checkin';try{history.replaceState(null,'','#checkin')}catch(e){}}
+ let tl=$('#tools');if(!tl){tl=document.createElement('div');tl.id='tools';tl.className='tools';$('.brand').appendChild(tl)}
+ tl.innerHTML=mode==='parent'?'<button data-act="login">Teacher login</button>':`<button data-act="settings">Settings</button><button data-act="lock">${S.tcode?'Switch to parent side':'Set up parent side'}</button>`;
+ const name=h.startsWith('kid-')?'kids':h;
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+name));
+ $('#cname').textContent=S.center;
+ $('#today').textContent=new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+ $('#app').innerHTML=(dbNote?`<div class="banner"><span>${esc(dbNote)}</span></div>`:'')+(!ready&&!S.kids.length?'<div class="empty"><h3>Loading your class…</h3></div>':h.startsWith('kid-')?V.kid(h.slice(4)):(V[h]||V.today)());
+}
+
+/* modals */
+function modal(html){$('#modal').innerHTML=html?`<div class="veil" data-act="veil"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`:''}
+let K=null;
+function kioskSheet(){const k=kid(K.id),e=status(k);setTimeout(sigInit,0);
+ if(K.done)return modal(`<div class="big-ok"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="var(--go)"/><path d="M28 50l13 13 27-29" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Thank you!</h3><p style="font-size:20px">${esc(k.first)} is ${K.type==='in'?'checked in':'checked out'} at ${tm(Date.now())}.</p><button class="btn-blue" data-act="close">Done</button></div>`);
+ const people=[...list(k.parents),...list(k.pickups)];
+ if(!K.type)return modal(`<div class="who">${av(k)}<div><h3>${esc(full(k))}</h3><span class="st ${stLabel(e)[0]}">${esc(stLabel(e)[1])}</span></div></div>
+ ${(()=>{const hr=new Date().getHours(),both=hr>=19||hr<1,isIn=!!e&&e.type==='in',sIn=both||!isIn,sOut=both||isIn;return `<div class="choice ${sIn&&sOut?'':'one'}">${sIn?'<button class="btn-go" data-act="ktype" data-v="in">Check in</button>':''}${sOut?'<button class="btn-blue" data-act="ktype" data-v="out">Check out</button>':''}</div>`})()}
+ <div class="row">${mode==='teacher'&&!e?`<button data-act="absent" data-id="${k.id}">Mark absent today</button>`:''}${mode==='teacher'?`<button data-act="open" data-id="${k.id}">Open file</button>`:''}<button data-act="close">Cancel</button></div>`);
+ modal(`<div class="who">${av(k)}<h3>${esc(full(k))}</h3></div>
+ <div class="seg" style="grid-template-columns:1fr"><button class="on" tabindex="-1" style="pointer-events:none">${K.type==='in'?'Checking in (drop off)':'Checking out (pick up)'}</button></div>
+ <div><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><b>Sign here with your finger</b><button data-act="sigclr" style="flex:none">Clear</button></div>
+ <div class="sigbox"><div class="x"></div><span>✍ Signature</span><canvas id="sigc"></canvas></div></div>
+ ${K.err?`<div class="msg">${esc(K.err)}</div>`:''}
+ <div class="row"><button data-act="close">Cancel</button><button class="btn-go" data-act="ksubmit">${K.type==='in'?'Check in':'Check out'}</button></div>
+ ${e&&e.type==='in'&&K.type==='in'?'<p class="mute">Already checked in today.</p>':''}`);
+}
+function shrink(f){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const s=160,c=document.createElement('canvas');c.width=c.height=s;const m=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);URL.revokeObjectURL(img.src);ok(c.toDataURL('image/jpeg',.8))};img.onerror=no;img.src=URL.createObjectURL(f)})}
+function kidForm(k){const n=!k;k=k||{first:'',last:'',room:'',dob:'',parents:'',phone:'',pickups:'',notes:''};
+ modal(`<h3>${n?'Add a child':'Edit '+esc(k.first)}</h3><form id="kf" class="form">
+ <div class="wide who"><span id="phprev">${av(k.first?k:{first:'?',last:'',photo:k.photo},0)}</span><label style="flex:1">Photo (optional)<input type="file" accept="image/*" id="phin"></label><input type="hidden" name="photo" id="phval" value="${okPhoto(k.photo)?k.photo:''}"></div>
+ ${[['first','First name'],['last','Last name'],['room','Room / group'],['dob','Birthday','date'],['parents','Parents (comma between names)','text','wide'],['phone','Phone','tel','wide'],['pickups','Others allowed to pick up (comma between names)','text','wide'],['notes','Notes / allergies','text','wide']].map(([f,l,t,w])=>`<label class="${w||''}">${l}<input name="${f}" type="${t||'text'}" value="${esc(k[f])}" ${f==='first'||f==='last'?'required':''}></label>`).join('')}
+ <div class="row wide">${n?'':`<button type="button" class="btn-red" data-act="delkid" data-id="${k.id}">Remove child</button>`}<button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Save</button></div></form>`);
+ $('#phin').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const d=await shrink(f);$('#phval').value=d;$('#phprev').innerHTML=`<img class="av" alt="" src="${d}" style="object-fit:cover">`}catch(e){toast("Couldn't read that picture")}};
+ $('#kf').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  if(n){k={id:'k'+Date.now().toString(36),...d,docs:[],order:Date.now()};S.kids.push(k)}else Object.assign(k,d);putKid(k);
+  modal('');save(n?d.first+' added':'Saved')};
+}
+
+/* file reading + name matching */
+const loaded={};
+function lib(src){return loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)}))}
+async function readText(f){
+ const ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(['txt','csv','md','json','tsv'].includes(ext))return await f.text();
+ if(ext==='pdf'){await lib('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');await lib('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let out='';
+  for(let p=1;p<=Math.min(pdf.numPages,25);p++){const c=await (await pdf.getPage(p)).getTextContent();out+=' '+c.items.map(i=>i.str).join(' ')}return out}
+ if(ext==='docx'){await lib('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js');return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+ return '';
+}
+const norm=s=>' '+String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]+/g,' ').trim()+' ';
+function match(name,text){
+ const T=norm(name.replace(/[_\-.]+/g,' ')+' '+text);
+ const firsts={};S.kids.forEach(k=>{const f=norm(k.first);firsts[f]=(firsts[f]||0)+1});
+ const sc=S.kids.map(k=>{const f=norm(k.first).trim(),l=norm(k.last).trim();let s=0,w='';
+  if(T.includes(' '+f+' '+l+' ')||T.includes(' '+l+' '+f+' ')){s=3;w='Found the full name "'+full(k)+'"'}
+  else if(T.includes(' '+f+' ')&&T.includes(' '+l+' ')){s=2;w='Found "'+k.first+'" and "'+k.last+'"'}
+  else if(T.includes(' '+f+' ')&&firsts[norm(k.first)]===1){s=1;w='Found the first name "'+k.first+'"'}
+  return{k,s,w}}).sort((a,b)=>b.s-a.s);
+ if(!sc.length||!sc[0].s)return{why:"Couldn't find a child's name — pick one"};
+ if(sc[1]&&sc[1].s===sc[0].s)return{why:'More than one child named — pick one'};
+ return{kid:sc[0].k.id,why:sc[0].w};
+}
+async function addFiles(files){
+ for(const f of files){const q={file:f,why:'Reading…'};Q.push(q);
+  refreshQ();try{const t=await readText(f);Object.assign(q,match(f.name,t))}catch(e){Object.assign(q,match(f.name,''));q.why+=' (couldn\'t read inside the file)'}refreshQ()}
+}
+const refreshQ=()=>{const el=$('#queue');if(el)el.innerHTML=queueHTML()};
+async function fileOne(q){
+ const k=kid(q.kid);if(!k||q.done)return;q.busy=true;refreshQ();
+ let url='',assetId='';
+ if(assets){try{const r=await assets.upload(q.file);url=r.url||('/_blob/'+r.id);assetId=r.id}catch(e){toast("That file type can't be stored — saved its name. Save it as PDF to keep it.")}}
+ else toast('File storage isn\'t available here — saved the name only');
+ k.docs.push({id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:q.file.name,url,assetId,added:todayKey()});
+ q.done=true;q.busy=false;putKid(k);save('Filed to '+k.first+"'s file",1500);refreshQ();
+}
+
+/* events */
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ if(a==='login'){loginSheet();return}
+ if(a==='settings'){settingsSheet();return}
+ if(a==='lock'){if(S.tcode)setMode('parent');else{settingsSheet();toast('Pick a teacher passcode first')}return}
+ if(mode==='parent'&&!['kiosk','ktype','kwho','kother','sigclr','ksubmit','close','veil'].includes(a))return;
+ if(a==='veil'&&ev.target!==b)return;
+ if(a==='veil'||a==='close'){modal('');K=null;return}
+  if(a==='absent'){modal('');K=null;addLog(kid(id),'absent','Staff',1);save(kid(id).first+' marked absent')}
+ if(a==='open'){modal('');K=null;location.hash='kid-'+id}
+ if(a==='addkid')kidForm();
+ if(a==='edit')kidForm(kid(id));
+ if(a==='delkid'){if(b.dataset.sure){S.kids=S.kids.filter(k=>k.id!==id);delKid(id);modal('');location.hash='kids';save('Removed')}else{b.dataset.sure=1;b.textContent='Tap again to remove'}}
+ if(a==='rmdoc'){if(b.dataset.sure){const k=kid(id);k.docs=k.docs.filter(d=>d.id!==b.dataset.doc);putKid(k);save('File removed')}else{b.dataset.sure=1;b.textContent='Sure?'}}
+ if(a==='kiosk'){const e=status(kid(id));K={id,type:'',who:'',strokes:[],other:false};kioskSheet()}
+ if(a==='ktype'){K.type=b.dataset.v;K.other=false;K.who='';K.err='';kioskSheet()}
+ if(a==='kwho'){K.who=b.dataset.v;K.other=false;K.err='';kioskSheet()}
+ if(a==='kother'){K.other=true;K.who='';kioskSheet()}
+ if(a==='sigclr'){K.strokes=[];sigDraw()}
+ if(a==='ksubmit'){const k=kid(K.id);if(K.other){const n=$('#kname');if(n)K.who=n.value.trim()}
+  const ok=[...list(k.parents),...list(k.pickups)].map(x=>x.toLowerCase());
+  K.who='Parent';
+  if(!K.strokes.some(s=>s.length>2))K.err='Please sign in the box.';
+  else{addLog(k,K.type,K.who,0,sigPath(K.strokes));K.done=true;kioskSheet();save('');setTimeout(()=>{if(K&&K.done){modal('');K=null}},3000);return}
+  kioskSheet()}
+ if(a==='fileone')fileOne(Q[b.dataset.q]);
+ if(a==='fileall')for(const q of Q)if(q.kid&&!q.done)await fileOne(q);
+ if(a==='dlpdf'||a==='dlcsv')await loadDay(b.dataset.day);
+ if(a==='dlpdf'){const d=b.dataset.day;b.disabled=true;try{const blob=await pdfFor(d);await offer(`Sign-in sheet ${d}.pdf`,blob,d)}catch(e){toast('Couldn\'t make the PDF')}b.disabled=false}
+ if(a==='dlcsv'){const d=b.dataset.day;await offer(`Sign-in sheet ${d}.csv`,csvFor([d]),null)}
+ if(a==='dlall'){toast('Gathering every day…');await loadAllDays()}
+ if(a==='dlall')await offer(`All sign-ins through ${todayKey()}.csv`,csvFor(allDays()),null);
+ if(a==='csv'){const rows=[['Date','Time','Child','What','By']].concat(S.log.filter(e=>dayKey(e.t)===histDay).map(e=>{const k=kid(e.kid);return[dayKey(e.t),tm(e.t),k?full(k):'',e.type==='in'?'Dropped off':e.type==='out'?'Picked up':'Absent',e.by]}));
+  try{await navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n'));toast('Copied — paste into Excel or Sheets')}catch(e){toast("Couldn't copy here")}}
+});
+document.addEventListener('input',ev=>{
+ if(ev.target.id==='ks'){kq=ev.target.value;$('#kgrid').innerHTML=kioskCards()}
+ if(ev.target.id==='kname'&&K)K.who=ev.target.value;
+});
+document.addEventListener('change',ev=>{
+ if(ev.target.id==='fin')addFiles([...ev.target.files]);
+ if(ev.target.dataset.q!=null&&ev.target.tagName==='SELECT'){const q=Q[ev.target.dataset.q];q.kid=ev.target.value;q.why=q.kid?'Picked by you':q.why;refreshQ()}
+ if(ev.target.id==='hd'){histDay=ev.target.value||todayKey();render();loadDay(histDay)}
+});
+['dragover','dragenter'].forEach(t=>document.addEventListener(t,ev=>{const d=ev.target.closest&&ev.target.closest('#drop');if(d){ev.preventDefault();d.classList.add('over')}}));
+document.addEventListener('dragleave',ev=>{const d=ev.target.closest&&ev.target.closest('#drop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',ev=>{const d=ev.target.closest&&ev.target.closest('#drop');if(d){ev.preventDefault();d.classList.remove('over');addFiles([...ev.dataTransfer.files])}});
+addEventListener('hashchange',()=>{modal('');render();scrollTo(0,0)});
+render();
+setInterval(()=>{for(const el of document.querySelectorAll('.clk'))el.textContent=clock(+el.dataset.base+Date.now()-el.dataset.since)},1000);
+setTimeout(autoAbsent,4000);setInterval(autoAbsent,30000);
+}
+</script>
+</body></html>
