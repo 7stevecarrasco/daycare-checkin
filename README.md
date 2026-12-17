@@ -17,6 +17,7 @@ It was built in one evening by a daycare owner talking to Claude, with no coding
 | **Automatic absent** | Anyone not checked in by 1:00 PM (you can change the time) is marked absent. |
 | **Daily sign-in sheets** | One row per visit: child, time in, signature in, time out, signature out, hours. Download as a signed **PDF** or for **Excel**. |
 | **Parent side and teacher side** | Parents only see the check-in tiles. Kids' files, uploads, notes and sheets need a teacher passcode. Locks itself after a few idle minutes. |
+| **Parent touches** | After drop-off, parents can tap "didn't sleep well", the last bottle time, who else is picking up, or a note (or just skip). Teachers see it on the child's tile. At pick-up, parents see "Please bring tomorrow: diapers, wipes" and can tap the day's photos to see them full screen. |
 | **Kids' files** | Parents, phone, people allowed to pick up, allergies and notes, plus a photo. |
 | **Daily reports for parents** | Log meals, naps, diapers and potty, mood, notes and photos, one child at a time or with **Quick log for a group**. Parents see the report when they check out, and teachers can copy it to text a parent. |
 | **Billing from the hours** | Set each child's rate (per hour, per day or per week attended), a closing time and a late pick-up fee. The Billing tab totals each family (siblings together) for any week or month, tracks payments, and makes a PDF invoice or an Excel file. |

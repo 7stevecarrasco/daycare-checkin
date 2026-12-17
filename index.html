@@ -108,7 +108,10 @@ body.parent nav{display:none}body.parent .top{padding-bottom:14px}
 .code{font:600 32px Fredoka,sans-serif;text-align:center;letter-spacing:.3em}
 .repc{display:flex;flex-direction:column}.repc>.row{margin-top:auto}.repc>.row>button{min-height:48px}
 .dl{display:grid;gap:10px}.dli{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}.dli>div:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}.dli input{max-width:170px}
-.rep{display:grid;gap:6px;font-size:15px}.repl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}.repl b{color:var(--mute);font-weight:800}
+.rep{display:grid;gap:6px;font-size:15px}.bring{background:color-mix(in srgb,var(--sun) 35%,var(--card));border:2px solid #e0a800;border-radius:14px;padding:10px 14px;display:grid;gap:2px;font-size:17px}.bring b{font-family:Fredoka,sans-serif;font-size:19px}
+.repph.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.repph.big button{padding:0;border:0;border-radius:14px;overflow:hidden;min-height:0;aspect-ratio:1}.repph.big img{width:100%;height:100%;object-fit:cover;border-radius:0}
+.pview{position:fixed;inset:0;background:rgb(0 0 0/.88);z-index:20;display:grid;place-items:center;padding:16px}.pview img{max-width:100%;max-height:82vh;border-radius:12px}.pview button{position:absolute;top:16px;right:16px;background:#fff}
+.pnote{display:block;font-size:12px;font-weight:800;color:#7a5600;background:color-mix(in srgb,var(--sun) 45%,transparent);border-radius:8px;padding:2px 8px;margin-top:2px}.repl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}.repl b{color:var(--mute);font-weight:800}
 .repph{display:flex;gap:6px;flex-wrap:wrap}.repph img{width:72px;height:72px;object-fit:cover;border-radius:12px}
 .rgrp{display:grid;gap:8px;border-top:2px solid var(--line);padding-top:12px}.rgrp>b{font-family:Fredoka,sans-serif;font-size:18px}
 .chips button{min-height:44px}.filebtn{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:16px;cursor:pointer}.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
@@ -216,7 +219,7 @@ const safeImg=u=>typeof u==='string'&&(/^\/_blob\/[A-Za-z0-9_-]+$/.test(u)||okPh
 
 /* ===== 2. DAILY REPORTS ===== */
 S.rep=S.rep||{};
-const REP_KINDS={meal:'Meal',nap:'Nap',diaper:'Diaper',potty:'Potty',mood:'Mood',note:'Note',photo:'Photo'};
+const REP_KINDS={parent:'From parent',bring:'Please bring',meal:'Meal',nap:'Nap',diaper:'Diaper',potty:'Potty',mood:'Mood',note:'Note',photo:'Photo'};
 const repItems=(kidId,day=todayKey())=>Object.values(S.rep[day]||{}).filter(i=>i&&i.kid===kidId&&!i.removed).sort((a,b)=>a.t-b.t);
 async function putRep(it){const d=dayKey(it.t);(S.rep[d]=S.rep[d]||{})[it.id]=it;cache();render();refreshRepSheet();
  if(!db)return;const ref=db.doc('reports/'+d);
@@ -232,15 +235,18 @@ function repSummary(kidId,day=todayKey()){const it=repItems(kidId,day);if(!it.le
  const potTxt=pot.length?'Potty: '+cnt(pot,'Success')+' success'+(cnt(pot,'Try')?', '+cnt(pot,'Try')+' tries':''):'';
  const moods=it.filter(i=>i.kind==='mood');const mood=moods.length?moods[moods.length-1].detail:'';
  const notes=it.filter(i=>i.kind==='note').map(i=>i.detail);const photos=it.filter(i=>i.kind==='photo'&&safeImg(i.url));
- const lines=[];if(meals.length)lines.push(['Meals',meals.join(' · ')]);if(napTxt.length)lines.push(['Nap',napTxt.join(' · ')]);
+ const fromParent=it.filter(i=>i.kind==='parent');const pick=fromParent.map(i=>i.pickup).filter(Boolean).pop()||'';const bring=bringList(kidId,day);
+ const lines=[];if(fromParent.length)lines.push(['From parent',fromParent.map(i=>i.detail).filter(Boolean).join(' · ')||'—']);if(pick)lines.push(['Pick-up today',pick]);if(meals.length)lines.push(['Meals',meals.join(' · ')]);if(napTxt.length)lines.push(['Nap',napTxt.join(' · ')]);
  if(diaTxt||potTxt)lines.push(['Diapers & potty',[diaTxt,potTxt].filter(Boolean).join(' · ')]);if(mood)lines.push(['Mood',mood]);
- notes.forEach(n=>lines.push(['Note',n]));return{lines,photos,count:it.length}}
+ notes.forEach(n=>lines.push(['Note',n]));if(bring.length)lines.push(['Please bring',bring.join(', ')]);return{lines:lines.filter(l=>l[1]&&l[1]!=='—'),photos,count:it.length,bring,pick,fromParent}}
+function bringList(kidId,day=todayKey()){const on={};for(const i of repItems(kidId,day))if(i.kind==='bring')on[i.detail]=!i.off;return Object.keys(on).filter(x=>on[x])}
 function repText(k,day=todayKey()){const s=repSummary(k.id,day);if(!s)return '';
  return k.first+"'s day at "+S.center+' — '+prettyDay(day)+'\n'+s.lines.map(([a,b])=>'• '+a+': '+b).join('\n')+(s.photos.length?'\n• '+s.photos.length+' photo'+(s.photos.length>1?'s':'')+' taken today':'')}
 function repBlock(k,day=todayKey(),opts={}){const s=repSummary(k.id,day);
  if(!s)return `<p class="mute" style="margin:0">${opts.empty||'Nothing logged yet today.'}</p>`;
- return `<div class="rep">${s.lines.map(([a,b])=>`<div class="repl"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}
- ${s.photos.length?`<div class="repph">${s.photos.map(p=>`<img src="${esc(p.url)}" alt="Photo from ${esc(tm(p.t))}">`).join('')}</div>`:''}</div>`}
+ const lines=opts.parent?s.lines.filter(l=>l[0]!=='Please bring'&&l[0]!=='From parent'&&l[0]!=='Pick-up today'):s.lines;
+ return `<div class="rep">${opts.parent&&s.bring.length?`<div class="bring"><b>Please bring tomorrow</b><span>${esc(s.bring.join(', '))}</span></div>`:''}${lines.map(([a,b])=>`<div class="repl"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}
+ ${s.photos.length?`<div class="repph ${opts.parent?'big':''}">${s.photos.map(p=>opts.parent?`<button type="button" data-act="pview" data-v="${esc(p.id)}" data-k="${esc(k.id)}" aria-label="Open photo from ${esc(tm(p.t))}"><img src="${esc(p.url)}" alt=""></button>`:`<img src="${esc(p.url)}" alt="Photo from ${esc(tm(p.t))}">`).join('')}</div>`:''}</div>`}
 
 let repDay=todayKey(),repAll=false;
 V.reports=()=>{const today=repDay===todayKey();const here=S.kids.filter(k=>{const e=status(k,repDay);return e&&(e.type==='in'||e.type==='out')});
@@ -252,6 +258,7 @@ V.reports=()=>{const today=repDay===todayKey();const here=S.kids.filter(k=>{cons
  ${repBlock(k,repDay)}<div class="row">${today?`<button class="btn-blue" data-act="rep" data-id="${k.id}">Add</button>`:''}<button data-act="repcopy" data-id="${k.id}" ${repSummary(k.id,repDay)?'':'disabled'}>Copy for text</button></div></div>`}).join('')||emptyKids()}</div>`};
 
 let R=null;
+const BRING=['Diapers','Wipes','Extra clothes','Formula','Diaper cream','Bottles','Blanket','Sunscreen'];
 function refreshRepSheet(){if(R&&$('#modal .sheet [data-act=rmeal]'))repSheet()}
 function repSheet(){const k=kid(R.kid);if(!k)return;const items=repItems(k.id);
  const chip=(act,v,label,on)=>`<button type="button" data-act="${act}" data-v="${esc(v)}" class="${on?'on':''}">${esc(label)}</button>`;
@@ -260,10 +267,11 @@ function repSheet(){const k=kid(R.kid);if(!k)return;const items=repItems(k.id);
  ${R.meal?`<div class="chips" style="margin-top:8px"><span class="mute" style="align-self:center">${esc(R.meal)}: how much?</span>${['All','Most','Some','None'].map(a=>chip('ramt',a,a)).join('')}</div>`:''}</div>
  <div class="rgrp"><b>Nap</b><div class="chips">${chip('rlog','nap|start','Nap started')}${chip('rlog','nap|end','Nap ended')}</div></div>
  <div class="rgrp"><b>Diaper / potty</b><div class="chips">${chip('rlog','diaper|Wet','Wet')}${chip('rlog','diaper|BM','BM')}${chip('rlog','diaper|Dry','Dry')}${chip('rlog','potty|Success','Potty success')}${chip('rlog','potty|Try','Potty try')}</div></div>
+ <div class="rgrp"><b>Please bring tomorrow</b><span class="mute" style="font-size:14px">Parents see this when they check out.</span><div class="chips">${BRING.map(x=>chip('rbring',x,x,bringList(k.id).includes(x))).join('')}</div></div>
  <div class="rgrp"><b>Mood</b><div class="chips">${['Happy','Calm','Tired','Fussy','Sad'].map(m=>chip('rlog','mood|'+m,m)).join('')}</div></div>
  <div class="rgrp"><b>Note</b><div class="row"><input id="rnote" placeholder="Played outside, painted a rainbow…" style="flex:3"><button type="button" data-act="rnote" style="flex:1">Add note</button></div></div>
  <div class="rgrp"><b>Photo</b><div class="row"><label class="filebtn" style="background:var(--blue);color:#fff;border-color:var(--blue)">Take photo<input type="file" accept="image/*" capture="environment" id="rcam"></label><label class="filebtn">Choose photo<input type="file" accept="image/*" id="rpick"></label></div></div>
- <div class="rgrp"><b>Today so far</b>${items.length?`<ul class="tline">${items.map(i=>`<li><span class="tm">${tm(i.t)}</span><span>${esc(i.kind==='meal'?i.label+' — '+i.detail:i.kind==='nap'?(i.detail==='start'?'Nap started':'Nap ended'):i.kind==='photo'?'Photo':i.kind==='note'?i.detail:(i.label||REP_KINDS[i.kind])+(i.kind==='mood'?': ':' — ')+i.detail)}</span>${i.kind==='photo'&&safeImg(i.url)?`<img src="${esc(i.url)}" alt="">`:''}<button type="button" class="btn-red" data-act="rdel" data-v="${esc(i.id)}" aria-label="Remove">✕</button></li>`).join('')}</ul>`:'<p class="mute" style="margin:0">Nothing yet. Tap a button above.</p>'}</div>
+ <div class="rgrp"><b>Today so far</b>${items.length?`<ul class="tline">${items.map(i=>`<li><span class="tm">${tm(i.t)}</span><span>${esc(i.kind==='meal'?i.label+' — '+i.detail:i.kind==='nap'?(i.detail==='start'?'Nap started':'Nap ended'):i.kind==='photo'?'Photo':i.kind==='note'?i.detail:i.kind==='parent'?'From parent: '+(i.detail||'')+(i.pickup?' · pick-up: '+i.pickup:''):i.kind==='bring'?(i.off?'Removed from bring list: ':'Please bring: ')+i.detail:(i.label||REP_KINDS[i.kind])+(i.kind==='mood'?': ':' — ')+i.detail)}</span>${i.kind==='photo'&&safeImg(i.url)?`<img src="${esc(i.url)}" alt="">`:''}<button type="button" class="btn-red" data-act="rdel" data-v="${esc(i.id)}" aria-label="Remove">✕</button></li>`).join('')}</ul>`:'<p class="mute" style="margin:0">Nothing yet. Tap a button above.</p>'}</div>
  <div class="row"><button class="btn-blue" data-act="close">Done</button></div>`);
  const ph=async ev=>{const f=ev.target.files[0];if(!f)return;toast('Saving photo…');try{await addRepPhoto(k,f)}catch(e){toast("Couldn't save that photo")}};
  $('#rcam').onchange=ph;$('#rpick').onchange=ph;}
@@ -465,7 +473,7 @@ V.today=()=>{
  const p=ST.per[k.id];let line=e?esc(l):'&nbsp;';
  if(p&&p.open!=null)line=`Here · <span class="clk" data-since="${p.open}" data-base="${p.ms}">${clock(p.ms+Date.now()-p.open)}</span>`;
  else if(e&&e.type==='out'&&p)line=`Went home ${tm(e.t)}<br><b class="hrs">${dur(p.ms)} today</b>`;
- const ps=kidPaperState(k);return `<button class="tile ${c}" data-act="kiosk" data-id="${k.id}">${ps?`<span class="pdot ${ps}" title="Paperwork ${ps==='expired'?'expired':'expiring soon'}"></span>`:''}${av(k,i)}<b>${esc(full(k))}</b><span class="st ${c}">${line}</span></button>`}).join('')}</div>`:emptyKids()}`;
+ const ps=kidPaperState(k);const rs=repSummary(k.id);const pn=rs&&(rs.pick?'Pick-up: '+rs.pick:rs.fromParent.length?'Note from parent':'');return `<button class="tile ${c}" data-act="kiosk" data-id="${k.id}">${ps?`<span class="pdot ${ps}" title="Paperwork ${ps==='expired'?'expired':'expiring soon'}"></span>`:''}${av(k,i)}<b>${esc(full(k))}</b><span class="st ${c}">${line}</span>${pn?`<span class="pnote">${esc(pn)}</span>`:''}</button>`}).join('')}</div>`:emptyKids()}`;
 };
 const emptyKids=()=>`<div class="empty"><h3>No kids yet</h3><p class="mute">Add your first child to get started.</p><button class="btn-blue" data-act="addkid">Add a child</button></div>`;
 
@@ -626,7 +634,14 @@ function render(){
 function modal(html){$('#modal').innerHTML=html?`<div class="veil" data-act="veil"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`:''}
 let K=null;
 function kioskSheet(){const k=kid(K.id),e=status(k);setTimeout(sigInit,0);
- if(K.done)return modal(`<div class="big-ok"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="var(--go)"/><path d="M28 50l13 13 27-29" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Thank you!</h3><p style="font-size:20px">${esc(k.first)} is ${K.type==='in'?'checked in':'checked out'} at ${tm(Date.now())}.</p>${K.type==='out'&&repSummary(k.id)?`<div style="text-align:left;width:100%;border-top:2px solid var(--line);padding-top:12px"><h3 style="font-size:22px;margin-bottom:8px">${esc(k.first)}'s day</h3>${repBlock(k)}</div>`:''}<button class="btn-blue" data-act="close">Done</button></div>`);
+ if(K.done&&K.type==='in'&&!K.noteDone){const N=K.note||(K.note={chips:[],bottle:'',pickup:'',text:''});const ch=(v)=>`<button type="button" data-act="pnchip" data-v="${esc(v)}" class="${N.chips.includes(v)?'on':''}">${esc(v)}</button>`;
+  return modal(`<div class="who">${av(k)}<div><h3>${esc(k.first)} is checked in</h3><span class="st here">${tm(Date.now())} · Thank you!</span></div></div>
+  <div class="rgrp"><b>Anything we should know today?</b><span class="mute" style="font-size:15px">Optional. Tap any that fit.</span>
+  <div class="chips">${['Didn\'t sleep well','Not feeling 100%','Already ate breakfast','Teething','Extra hungry today'].map(ch).join('')}</div>
+  <div class="two" style="gap:10px"><label>Last bottle or meal at<input type="time" data-pn="bottle" value="${esc(N.bottle)}"></label><label>Someone else picking up today?<input data-pn="pickup" value="${esc(N.pickup)}" placeholder="Name"></label></div>
+  <label>Note for the teacher<input data-pn="text" value="${esc(N.text)}" placeholder="Anything else"></label></div>
+  <div class="row"><button data-act="pnskip">Skip</button><button class="btn-go" data-act="pnsave">Send to teacher</button></div>`)}
+ if(K.done)return modal(`<div class="big-ok"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="var(--go)"/><path d="M28 50l13 13 27-29" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Thank you!</h3><p style="font-size:20px">${esc(k.first)} is ${K.type==='in'?'checked in':'checked out'} at ${tm(Date.now())}.</p>${K.type==='out'&&repSummary(k.id)?`<div style="text-align:left;width:100%;border-top:2px solid var(--line);padding-top:12px"><h3 style="font-size:22px;margin-bottom:8px">${esc(k.first)}'s day</h3>${repBlock(k,todayKey(),{parent:true})}</div>`:''}<button class="btn-blue" data-act="close">Done</button></div>`);
  const people=[...list(k.parents),...list(k.pickups)];
  if(!K.type)return modal(`<div class="who">${av(k)}<div><h3>${esc(full(k))}</h3><span class="st ${stLabel(e)[0]}">${esc(stLabel(e)[1])}</span></div></div>
  ${(()=>{const hr=new Date().getHours(),both=hr>=19||hr<1,isIn=!!e&&e.type==='in',sIn=both||!isIn,sOut=both||isIn;return `<div class="choice ${sIn&&sOut?'':'one'}">${sIn?'<button class="btn-go" data-act="ktype" data-v="in">Check in</button>':''}${sOut?'<button class="btn-blue" data-act="ktype" data-v="out">Check out</button>':''}</div>`})()}
@@ -703,7 +718,7 @@ document.addEventListener('click',async ev=>{
  if(a==='login'){loginSheet();return}
  if(a==='settings'){settingsSheet();return}
  if(a==='lock'){if(S.tcode)setMode('parent');else{settingsSheet();toast('Pick a teacher passcode first')}return}
- if(mode==='parent'&&!['kiosk','ktype','kwho','kother','sigclr','ksubmit','close','veil'].includes(a))return;
+ if(mode==='parent'&&!['kiosk','ktype','kwho','kother','sigclr','ksubmit','close','veil','pnchip','pnsave','pnskip','pview','pvclose'].includes(a))return;
  if(a==='veil'&&ev.target!==b)return;
  if(a==='veil'||a==='close'){modal('');K=null;R=null;G=null;return}
   if(a==='absent'){modal('');K=null;addLog(kid(id),'absent','Staff',1);save(kid(id).first+' marked absent')}
@@ -721,8 +736,15 @@ document.addEventListener('click',async ev=>{
   const ok=[...list(k.parents),...list(k.pickups)].map(x=>x.toLowerCase());
   K.who='Parent';
   if(!K.strokes.some(s=>s.length>2))K.err='Please sign in the box.';
-  else{addLog(k,K.type,K.who,0,sigPath(K.strokes));K.done=true;kioskSheet();save('');const hold=K.type==='out'&&repSummary(k.id)?20000:3000;setTimeout(()=>{if(K&&K.done){modal('');K=null}},hold);return}
+  else{addLog(k,K.type,K.who,0,sigPath(K.strokes));K.done=true;kioskSheet();save('');const hold=K.type==='in'?60000:repSummary(k.id)?30000:3000;setTimeout(()=>{if(K&&K.done){modal('');K=null}},hold);return}
   kioskSheet()}
+ if(a==='pnchip'&&K&&K.note){const v=b.dataset.v,c=K.note.chips;c.includes(v)?c.splice(c.indexOf(v),1):c.push(v);kioskSheet()}
+ if(a==='pnskip'){modal('');K=null}
+ if(a==='pnsave'&&K&&K.note){const N=K.note,k=kid(K.id);const bt=N.bottle?(()=>{const[hh,mm]=N.bottle.split(':').map(Number);return 'Last bottle/meal at '+new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})})():'';
+  const detail=[...N.chips,bt,N.text.trim()].filter(Boolean).join(' · ');if(detail||N.pickup.trim())putRep({id:newId('r'),kid:k.id,kind:'parent',detail,pickup:N.pickup.trim().slice(0,80),t:Date.now(),by:'Parent'});modal('');K=null;toast(detail||N.pickup.trim()?'Sent to the teacher — have a great day!':'Have a great day!')}
+ if(a==='pview'){const it=(S.rep[todayKey()]||{})[b.dataset.v];if(it&&safeImg(it.url)){const d=document.createElement('div');d.className='pview';d.setAttribute('data-act','pvclose');d.innerHTML=`<img src="${esc(it.url)}" alt="Photo"><button type="button" data-act="pvclose">Close</button>`;document.body.appendChild(d)}}
+ if(a==='pvclose'){document.querySelectorAll('.pview').forEach(x=>x.remove());return}
+ if(a==='rbring'){const v=b.dataset.v,on=bringList(R.kid).includes(v);putRep({id:newId('r'),kid:R.kid,kind:'bring',detail:v,off:on,t:Date.now(),by:'Staff'});toast(on?v+' removed from the list':'Parents will be asked to bring '+v.toLowerCase())}
  if(a==='rep'){modal('');K=null;R={kid:id};repSheet()}
  if(a==='rmeal'){R.meal=b.dataset.v;repSheet()}
  if(a==='ramt'){repLog([R.kid],'meal',b.dataset.v,R.meal);toast(R.meal+': '+b.dataset.v);R.meal='';repSheet()}
@@ -759,6 +781,7 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('input',ev=>{
  if(ev.target.id==='ks'){kq=ev.target.value;$('#kgrid').innerHTML=kioskCards()}
  if(ev.target.id==='kname'&&K)K.who=ev.target.value;
+ if(ev.target.dataset.pn&&K&&K.note)K.note[ev.target.dataset.pn]=ev.target.value;
 });
 document.addEventListener('change',ev=>{
  if(ev.target.id==='fin')addFiles([...ev.target.files]);
