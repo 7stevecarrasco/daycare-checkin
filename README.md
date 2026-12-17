@@ -21,6 +21,8 @@ It was built in one evening by a daycare owner talking to Claude, with no coding
 | **Daily reports for parents** | Log meals, naps, diapers and potty, mood, notes and photos, one child at a time or with **Quick log for a group**. Parents see the report when they check out, and teachers can copy it to text a parent. |
 | **Billing from the hours** | Set each child's rate (per hour, per day or per week attended), a closing time and a late pick-up fee. The Billing tab totals each family (siblings together) for any week or month, tracks payments, and makes a PDF invoice or an Excel file. |
 | **Paperwork reminders** | Give any document an expiration date (immunizations, physicals, enrollment forms), even papers kept in a binder. You get a warning 30 days ahead and a red dot on the child's tile once something expires. |
+| **CCAP (Illinois child care assistance)** | Mark a child as CCAP with the state daily rate, parent co-pay and case number. The CCAP tab shows each month's days attended, attendance %, hours, absences and the estimated state payment, records state checks, and makes a monthly attendance summary PDF to help fill in the state's Child Care Certificate. |
+| **Online enrollment form** | `enroll.html`: families fill out a standard enrollment form on their phone in English or Spanish, add a photo and sign with a finger. It makes a signed PDF they send to you, and opening that PDF in the app adds the child with everything filled in. |
 | **Smart file upload** | Drop in PDFs, Word or text files and the app finds the child's name inside and files the document under that child. |
 
 <p>

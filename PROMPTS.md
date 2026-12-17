@@ -130,6 +130,18 @@ fee, totals per family for any week or month, recorded payments, and an invoice 
 before, and a red dot on the child's tile once something expires.
 ```
 
+**12. Government assistance (CCAP) and online enrollment**
+```text
+Most of our kids get Illinois child care assistance (CCAP). Let me mark a child as CCAP
+with the state's daily rate, the parent's monthly co-pay and the case number. Add a CCAP
+tab that shows, for any month, each child's days attended, attendance percentage, hours
+and absences, the estimated state payment, the state checks we received, and a monthly
+attendance summary PDF that helps fill in the state's certificate. In Billing, CCAP
+families only owe their co-pay. Also make an enrollment form new families fill out and
+sign on their phone (English and Spanish) that turns into a PDF they send us; when we
+open that PDF in the app, the child is added with everything filled in.
+```
+
 ---
 
 ## Step 2: Polish

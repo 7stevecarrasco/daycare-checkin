@@ -43,7 +43,7 @@ nav a.on{background:var(--bg);color:var(--ink);opacity:1}
   <div class="date" id="today"></div>
  </div>
  <nav id="nav">
-  <a href="#today">Today</a><a href="#checkin">Parent sign in/out</a><a href="#reports">Daily reports</a><a href="#kids">Kids</a><a href="#billing">Billing</a><a href="#upload">Upload files</a><a href="#history">Sign-in sheets</a>
+  <a href="#today">Today</a><a href="#checkin">Parent sign in/out</a><a href="#reports">Daily reports</a><a href="#kids">Kids</a><a href="#billing">Billing</a><a href="#ccap">CCAP</a><a href="#upload">Upload files</a><a href="#history">Sign-in sheets</a>
  </nav>
 </header>
 
@@ -118,6 +118,7 @@ body.parent nav{display:none}body.parent .top{padding-bottom:14px}
 .owe{color:var(--red)}.paid{color:var(--go)}.fams{display:grid;gap:16px}.pays{display:flex;flex-wrap:wrap;gap:8px}.pays span{background:var(--soft);border-radius:12px;padding:4px 4px 4px 12px;font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center}
 .xb{display:inline-block;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px;white-space:nowrap}.xb.expired{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}.xb.soon{background:color-mix(in srgb,var(--sun) 40%,transparent);color:#7a5600}.xb.ok{background:var(--soft);color:var(--mute)}
 .tile{position:relative}.pdot{position:absolute;top:10px;right:10px;width:16px;height:16px;border-radius:50%;border:3px solid var(--card)}.pdot.expired{background:var(--red)}.pdot.soon{background:var(--sun)}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dchips span{background:var(--soft);border-radius:10px;padding:3px 10px;font-weight:700;font-size:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:800;z-index:10;max-width:90vw}
 </style>
 <div id="modal"></div><div id="toast"></div>
@@ -127,7 +128,7 @@ body.parent nav{display:none}body.parent .top{padding-bottom:14px}
 const KEY='daycare-cache-v2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={center:'Daycare',cutoff:'13:00',lockMin:10,tcode:'',kids:[],log:[],saved:[],closed:[],rep:{},pay:[],closeTime:'18:00',lateAmt:1,lateMin:1,warnDays:30};
+let S={center:'Daycare',cutoff:'13:00',lockMin:10,tcode:'',kids:[],log:[],saved:[],closed:[],rep:{},pay:[],closeTime:'18:00',lateAmt:1,lateMin:1,warnDays:30,enrollEmail:''};
 try{const L=JSON.parse(localStorage.getItem(KEY)||'null');if(L&&L.kids)S=Object.assign(S,L)}catch(e){}
 let ready=false;
 const COLORS=['#ffc533','#8fd3ff','#ffa38f','#b7e48c','#d7b8ff','#ffd1e8','#9ee7d8','#ffdd8a'];
@@ -171,7 +172,7 @@ async function putKid(k){if(!db)return save();try{await db.doc('kids/'+k.id).set
 async function delKid(id){if(!db)return save();try{await db.doc('kids/'+id).delete()}catch(e){fail(e)}}
 async function putConfig(patch){for(const[k,v]of Object.entries(patch)){if(k==='saved'||k==='closed'){for(const d of Object.keys(v))if(!S[k].includes(d))S[k].push(d)}else S[k]=v}
  if(!db)return save();const ref=db.doc('config/main');try{await ref.update(patch)}catch(e){if(e&&e.code==='invalid_argument'){try{await ref.set(cfgBody())}catch(x){fail(x)}}else fail(e)}}
-const cfgBody=()=>({center:S.center,cutoff:S.cutoff,lockMin:S.lockMin,tcode:S.tcode,closeTime:S.closeTime,lateAmt:S.lateAmt,lateMin:S.lateMin,warnDays:S.warnDays,saved:Object.fromEntries(S.saved.map(d=>[d,1])),closed:Object.fromEntries(S.closed.map(d=>[d,1]))});
+const cfgBody=()=>({center:S.center,cutoff:S.cutoff,lockMin:S.lockMin,tcode:S.tcode,closeTime:S.closeTime,lateAmt:S.lateAmt,lateMin:S.lateMin,warnDays:S.warnDays,enrollEmail:S.enrollEmail,saved:Object.fromEntries(S.saved.map(d=>[d,1])),closed:Object.fromEntries(S.closed.map(d=>[d,1]))});
 async function putEvent(e){const d=dayKey(e.t);(daysLive[d]=daysLive[d]||{})[e.id]=e;rebuildLog();
  if(!db)return save();const ref=db.doc('days/'+d);
  try{await ref.update({events:{[e.id]:e}})}catch(x){if(x&&x.code==='invalid_argument'){try{await ref.set({day:d,events:{...daysLive[d]}})}catch(y){fail(y)}}else fail(x)}
@@ -187,7 +188,7 @@ if(window.claude&&window.claude.use){
   const slow=setTimeout(()=>{if(!ready){dbNote='Still connecting… showing the last saved copy.';render()}},10000);
   const err=e=>{dbNote='Lost connection to the saved data. Reopen the app.';render()};
   db.collection('kids').onSnapshot(s=>{S.kids=s.docs.map(x=>({...JSON.parse(JSON.stringify(x.data())),id:x.id})).sort((a,b)=>(a.order||0)-(b.order||0)||a.first.localeCompare(b.first));if(!s.metadata.fromCache)got.k=1;cache();done();render()},err);
-  db.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};Object.assign(S,{center:c.center||S.center,cutoff:c.cutoff||'13:00',lockMin:c.lockMin||10,tcode:c.tcode||'',closeTime:c.closeTime||'18:00',lateAmt:c.lateAmt??1,lateMin:c.lateMin||1,warnDays:c.warnDays||30,saved:Object.keys(c.saved||{}),closed:Object.keys(c.closed||{})});
+  db.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};Object.assign(S,{center:c.center||S.center,cutoff:c.cutoff||'13:00',lockMin:c.lockMin||10,tcode:c.tcode||'',closeTime:c.closeTime||'18:00',lateAmt:c.lateAmt??1,lateMin:c.lateMin||1,warnDays:c.warnDays||30,enrollEmail:c.enrollEmail||'',saved:Object.keys(c.saved||{}),closed:Object.keys(c.closed||{})});
    if(!s.metadata.fromCache){got.c=1;if(S.tcode&&!unlocked&&bootMode!=='teacher'&&mode==='teacher'){mode='parent'}}cache();done();render()},err);
   const since=new Date(Date.now()-62*864e5),sinceKey=dayKey(since);
   db.collection('days').where('day','>=',sinceKey).onSnapshot(s=>{for(const k of Object.keys(daysLive))delete daysLive[k];for(const x of s.docs)daysLive[x.id]={...(x.data().events||{})};rebuildLog();if(!s.metadata.fromCache)got.d=1;cache();done();render()},err);
@@ -297,6 +298,8 @@ function charges(k,from,to){const days=daysBetween(from,to);let ms=0,att=0,late=
  const unit=Math.max(1,+S.lateMin||1),amt=+S.lateAmt||0;
  for(const d of days){const x=kidDay(k.id,d);ms+=x.ms;if(x.attended){att++;weeks.add(mondayOf(d))}late+=x.late;lateN+=x.lateN;if(x.late)lateFee+=Math.ceil(x.late/unit)*amt}
  const rate=+k.rate||0,hours=Math.round(ms/36e3)/100;
+ if(isCcap(k)){const fullMonth=from.endsWith('-01')&&to===monthRange(monthOf(from)).to;const care=fullMonth?+k.copay||0:0;
+  return{hours,att,weeks:weeks.size,care:Math.round(care*100)/100,late,lateN,lateFee:Math.round(lateFee*100)/100,qty:fullMonth?'CCAP co-pay':'co-pay billed monthly',rate:+k.copay||0,ccap:true}}
  const care=k.rateType==='hourly'?hours*rate:k.rateType==='daily'?att*rate:k.rateType==='weekly'?weeks.size*rate:0;
  const qty=k.rateType==='hourly'?hours.toFixed(2)+' h':k.rateType==='daily'?att+' day'+(att===1?'':'s'):k.rateType==='weekly'?weeks.size+' week'+(weeks.size===1?'':'s'):'';
  return{hours,att,weeks:weeks.size,care:Math.round(care*100)/100,late,lateN,lateFee:Math.round(lateFee*100)/100,qty,rate}}
@@ -313,7 +316,7 @@ function famBill(f,P){const rows=f.kids.map(k=>({k,...charges(k,P.from,P.to)}));
  return{rows,care,late,total:Math.round((care+late)*100)/100,paid:Math.round(paid*100)/100,due:Math.round((care+late-paid)*100)/100,pays}}
 const triedDays=new Set();async function loadRange(from,to){if(!db)return;const need=daysBetween(from,to).filter(d=>dayIndex.includes(d)&&!daysLive[d]&&!daysOld[d]&&!triedDays.has(d));need.forEach(d=>triedDays.add(d));for(const d of need)await loadDay(d)}
 V.billing=()=>{const P=period();loadRange(P.from,P.to);const fams=families();const bills=fams.map(f=>({f,b:famBill(f,P)}));
- const T=bills.reduce((s,x)=>({t:s.t+x.b.total,p:s.p+x.b.paid,d:s.d+x.b.due}),{t:0,p:0,d:0});const noRate=S.kids.filter(k=>!k.rateType||!(+k.rate));
+ const T=bills.reduce((s,x)=>({t:s.t+x.b.total,p:s.p+x.b.paid,d:s.d+x.b.due}),{t:0,p:0,d:0});const noRate=S.kids.filter(k=>!isCcap(k)&&(!k.rateType||!(+k.rate)));
  const pc=(v,l)=>`<button type="button" data-act="bper" data-v="${v}" class="${BP.p===v?'on':''}">${l}</button>`;
  return `<div class="head"><h2>Billing</h2><div class="row"><button data-act="bxls">Download for Excel</button></div></div>
  <div class="chips" style="margin-bottom:10px">${pc('thisweek','This week')}${pc('lastweek','Last week')}${pc('thismonth','This month')}${pc('lastmonth','Last month')}${pc('custom','Pick dates')}</div>
@@ -322,7 +325,7 @@ V.billing=()=>{const P=period();loadRange(P.from,P.to);const fams=families();con
  <p class="mute" style="margin:8px 0 16px">Late pick-up: ${money(S.lateAmt||0)} for every ${esc(S.lateMin||1)} minute${(+S.lateMin||1)===1?'':'s'} after ${esc(closeLabel())}. Change it in Settings.</p>
  ${noRate.length?`<div class="banner"><span>${noRate.length} child${noRate.length===1?' has':'ren have'} no rate yet: ${esc(noRate.map(k=>k.first).join(', '))}</span><button class="btn-blue" data-act="edit" data-id="${noRate[0].id}">Set ${esc(noRate[0].first)}'s rate</button></div>`:''}
  <div class="fams">${bills.map(({f,b})=>`<div class="panel"><div class="head" style="margin:0"><h3>${esc(f.name)}</h3><b class="${b.due>0.004?'owe':'paid'}" style="font-size:20px">${b.due>0.004?money(b.due)+' owed':b.total>0?'Paid in full':'Nothing billed'}</b></div>
- <table class="stack"><thead><tr><th>Child</th><th>Rate</th><th>Attended</th><th>Care</th><th>Late pick-ups</th><th>Total</th></tr></thead><tbody>${b.rows.map(r=>`<tr><td><b>${esc(full(r.k))}</b></td><td>${r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType]:'<span class="mute">No rate</span>'}</td><td>${r.att} day${r.att===1?'':'s'} · ${r.hours.toFixed(2)} h</td><td>${money(r.care)}${r.qty?`<br><span class="mute" style="font-size:13px">${esc(r.qty)}</span>`:''}</td><td>${r.lateN?`${r.lateN}× · ${r.late} min · ${money(r.lateFee)}`:'—'}</td><td><b>${money(r.care+r.lateFee)}</b></td></tr>`).join('')}</tbody></table>
+ <table class="stack"><thead><tr><th>Child</th><th>Rate</th><th>Attended</th><th>Care</th><th>Late pick-ups</th><th>Total</th></tr></thead><tbody>${b.rows.map(r=>`<tr><td><b>${esc(full(r.k))}</b></td><td>${r.ccap?'CCAP · co-pay '+money(r.k.copay||0)+'/month':r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType]:'<span class="mute">No rate</span>'}</td><td>${r.att} day${r.att===1?'':'s'} · ${r.hours.toFixed(2)} h</td><td>${money(r.care)}${r.qty?`<br><span class="mute" style="font-size:13px">${esc(r.qty)}</span>`:''}</td><td>${r.lateN?`${r.lateN}× · ${r.late} min · ${money(r.lateFee)}`:'—'}</td><td><b>${money(r.care+r.lateFee)}</b></td></tr>`).join('')}</tbody></table>
  ${b.pays.length?`<div class="pays">${b.pays.map(p=>`<span>Paid ${money(p.amount)} on ${esc(shortDay(p.date))}${p.method?' · '+esc(p.method):''}${p.note?' · '+esc(p.note):''} <button class="btn-red" data-act="paydel" data-v="${esc(p.id)}" aria-label="Remove payment" style="min-height:32px;padding:0 10px">✕</button></span>`).join('')}</div>`:''}
  <div class="row"><span style="flex:2;align-self:center">Billed <b>${money(b.total)}</b> · Paid <b>${money(b.paid)}</b></span><button data-act="payadd" data-v="${esc(f.key)}">Record payment</button><button class="btn-blue" data-act="binv" data-v="${esc(f.key)}">Invoice (PDF)</button></div></div>`).join('')||emptyKids()}</div>`};
 const closeLabel=()=>{const[hh,mm]=(S.closeTime||'18:00').split(':').map(Number);return new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
@@ -336,9 +339,9 @@ function paySheet(key){const f=families().find(x=>x.key===key);if(!f)return;
  $('#pf').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));putPay({id:newId('p'),fam:key,famName:f.name,amount:Math.round(+d.amount*100)/100,date:d.date,method:d.method,note:d.note.trim(),t:Date.now()});modal('');toast('Payment saved')}}
 async function putPay(p){const i=S.pay.findIndex(x=>x.id===p.id);if(i>=0)S.pay[i]=p;else S.pay.push(p);cache();render();
  if(!db)return;try{await db.doc('payments/'+p.id).set(p)}catch(e){fail(e)}}
-function billCsv(P){const rows=[['Period','Family','Child','Rate','Rate type','Days attended','Hours','Care charge','Late pick-ups','Late minutes','Late fees','Child total']];
+function billCsv(P){const rows=[['Period','Family','Child','Rate / co-pay','Rate type','Days attended','Hours','Care charge','Late pick-ups','Late minutes','Late fees','Child total']];
  const pr=[['Family','Payment date','Amount','Method','Note']];
- for(const f of families()){const b=famBill(f,P);for(const r of b.rows)rows.push([P.name,f.name,full(r.k),r.rate||'',r.k.rateType||'',r.att,r.hours.toFixed(2),r.care.toFixed(2),r.lateN,r.late,r.lateFee.toFixed(2),(r.care+r.lateFee).toFixed(2)]);
+ for(const f of families()){const b=famBill(f,P);for(const r of b.rows)rows.push([P.name,f.name,full(r.k),r.rate||'',r.ccap?'CCAP co-pay':r.k.rateType||'',r.att,r.hours.toFixed(2),r.care.toFixed(2),r.lateN,r.late,r.lateFee.toFixed(2),(r.care+r.lateFee).toFixed(2)]);
   rows.push([P.name,f.name,'FAMILY TOTAL','','','','',b.care.toFixed(2),'','',b.late.toFixed(2),b.total.toFixed(2)]);rows.push([P.name,f.name,'PAID','','','','','','','','',b.paid.toFixed(2)]);rows.push([P.name,f.name,'STILL OWED','','','','','','','','',b.due.toFixed(2)]);
   for(const p of b.pays)pr.push([f.name,p.date,(+p.amount).toFixed(2),p.method||'',p.note||''])}
  return '\ufeff'+rows.concat([[]],pr).map(r=>r.map(csvCell).join(',')).join('\r\n')}
@@ -348,12 +351,90 @@ async function invoicePdf(key,P){const f=families().find(x=>x.key===key);const b
  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text('Bill to: '+f.name,48,92);doc.text('Period: '+P.name+'  ('+shortDay(P.from)+' – '+shortDay(P.to)+')',48,110);doc.text('Date: '+prettyDay(todayKey()),564,92,{align:'right'});
  let y=146;const X=[48,200,330,430,564];doc.setFillColor(235,241,255);doc.rect(40,y-16,532,24,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);
  ['Child','Attended','Rate','Late fees','Amount'].forEach((t,i)=>doc.text(t,X[i],y,i===4?{align:'right'}:undefined));y+=26;doc.setFont('helvetica','normal');doc.setFontSize(11);
- for(const r of b.rows){doc.text(full(r.k),X[0],y);doc.text(r.qty||(r.att+' days'),X[1],y);doc.text(r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType].replace(' attended',''):'—',X[2],y);
+ for(const r of b.rows){doc.text(full(r.k),X[0],y);doc.text(r.ccap?r.att+' day'+(r.att===1?'':'s'):r.qty||(r.att+' days'),X[1],y);doc.text(r.ccap?'CCAP co-pay':r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType].replace(' attended',''):'—',X[2],y);
   doc.text(r.lateN?money(r.lateFee)+' ('+r.lateN+'x, '+r.late+' min)':'—',X[3],y);doc.text(money(r.care+r.lateFee),X[4],y,{align:'right'});doc.setDrawColor(220);doc.line(40,y+8,572,y+8);y+=26}
  y+=6;const line=(l,v,bold)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.text(l,430,y);doc.text(v,564,y,{align:'right'});y+=20};
  line('Total charges',money(b.total));for(const p of b.pays)line('Payment '+shortDay(p.date)+(p.method?' ('+p.method+')':''),'-'+money(p.amount));line('Amount due',money(b.due),1);
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(110);doc.text('Late pick-up policy: '+money(S.lateAmt||0)+' for every '+(S.lateMin||1)+' minute(s) after '+closeLabel()+'.',48,y+24);doc.text('Thank you!',48,y+40);
  return doc.output('blob')}
+
+/* ===== CCAP (state child care assistance) ===== */
+const isCcap=k=>k.payer==='ccap';
+const monthOf=d=>d.slice(0,7);
+const monthRange=m=>{const[y,mo]=m.split('-').map(Number);return{from:m+'-01',to:dayKey(new Date(y,mo,0,12).getTime()),name:new Date(y,mo-1,1,12).toLocaleDateString([],{month:'long',year:'numeric'})}};
+const isWeekday=d=>{const[y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-1,dd,12).getDay();return w>0&&w<6};
+let CP={m:monthOf(todayKey())};
+function ccapMonth(k,m){const R0=monthRange(m),days=daysBetween(R0.from,R0.to);const att=[],abs=[];let ms=0;
+ for(const d of days){const x=kidDay(k.id,d);ms+=x.ms;if(x.attended)att.push(d);else if(S.log.some(e=>e.kid===k.id&&e.type==='absent'&&dayKey(e.t)===d))abs.push(d)}
+ const last=R0.to<todayKey()?R0.to:todayKey();const st=k.enr&&/^\d{4}-\d{2}-\d{2}$/.test(k.enr.start||'')&&k.enr.start>R0.from?k.enr.start:R0.from;const wk=last>=st?daysBetween(st,last).filter(isWeekday).length:0;const notYet=st>last;
+ const approved=Math.max(1,Math.min(5,+k.ccapDays||5));const expected=Math.round(wk*approved/5);
+ const pct=expected?Math.round(att.length/expected*100):null;
+ const est=Math.max(0,Math.round((att.length*(+k.ccapRate||0)-(+k.copay||0))*100)/100);
+ const checks=S.pay.filter(p=>!p.removed&&p.payer==='state'&&p.kid===k.id&&p.month===m);const got=checks.reduce((s,p)=>s+(+p.amount||0),0);
+ return{att,abs,hours:Math.round(ms/36e3)/100,expected,pct,est,notYet,checks,got:Math.round(got*100)/100,complete:R0.to<todayKey()}}
+V.ccap=()=>{const kids=S.kids.filter(isCcap);const R0=monthRange(CP.m);loadRange(R0.from,R0.to);
+ const opts=[0,1,2,3,4,5].map(i=>{const[y,m]=monthOf(todayKey()).split('-').map(Number);const d=new Date(y,m-1-i,1,12);const v=d.getFullYear()+'-'+pad2(d.getMonth()+1);return `<option value="${v}" ${v===CP.m?'selected':''}>${d.toLocaleDateString([],{month:'long',year:'numeric'})}</option>`}).join('');
+ return `<div class="head"><h2>CCAP (state assistance)</h2><div class="row"><select id="cpm" style="max-width:220px" aria-label="Month">${opts}</select>${kids.length?'<button data-act="cxls">Download for Excel</button>':''}</div></div>
+ <p class="mute" style="margin-top:-8px">Use these numbers to fill in each child's monthly Child Care Certificate. Parents still sign the state's certificate themselves. Keep attendance records for 5 years.</p>
+ ${!kids.length?`<div class="empty"><h3>No CCAP children yet</h3><p class="mute">Open a child's file → <b>Edit info</b> → set <b>Who pays</b> to <b>CCAP</b>, with the state's daily rate and the parent's co-pay from their approval letter.</p></div>`:
+ `<div class="fams">${kids.map(k=>{const c=ccapMonth(k,CP.m);const low=c.pct!=null&&c.pct<70;return `<div class="panel"><div class="head" style="margin:0"><div class="who">${av(k)}<div><h3>${esc(full(k))}</h3><span class="mute">${k.caseNo?'Case '+esc(k.caseNo)+' · ':''}${esc(+k.ccapDays||5)} days/week approved</span></div></div><span class="xb ${low?'expired':'ok'}" style="font-size:15px">${c.notYet?'Starts '+esc(shortDay(k.enr.start)):c.pct==null?'No school days yet':c.pct+'% attendance'}</span></div>
+ <div class="btot"><div><span>Days attended</span><b>${c.att.length}</b></div><div><span>Expected so far</span><b>${c.expected}</b></div><div><span>Hours</span><b>${c.hours.toFixed(1)}</b></div><div><span>Absent days</span><b>${c.abs.length}</b></div></div>
+ <div><b style="font-size:14px;color:var(--mute)">Dates attended</b><div class="dchips">${c.att.map(d=>`<span>${esc(shortDay(d))}</span>`).join('')||'<span class="mute" style="background:none">None yet</span>'}</div></div>
+ ${low?`<p class="msg" style="margin:0">Below 70% of approved days. List every day the child actually attended on the certificate; never leave a child off it.</p>`:''}
+ <div class="row" style="align-items:center"><span style="flex:3">${!(+k.ccapRate)?`<b class="owe">Add the state daily rate</b> (from the approval letter) in <b>Edit info</b> to see the estimated state payment. `:''}State daily rate <b>${money(k.ccapRate||0)}</b> × ${c.att.length} days − co-pay <b>${money(k.copay||0)}</b> = estimated state payment <b>${money(c.est)}</b>${c.checks.length?` · checks received <b class="${c.got+0.004>=c.est?'paid':'owe'}">${money(c.got)}</b>`:''}</span>
+ <button data-act="stchk" data-id="${k.id}">Record state check</button><button class="btn-blue" data-act="cpdf" data-id="${k.id}">Monthly summary (PDF)</button></div>
+ ${c.checks.length?`<div class="pays">${c.checks.map(p=>`<span>State check ${money(p.amount)} on ${esc(shortDay(p.date))}${p.note?' · '+esc(p.note):''} <button class="btn-red" data-act="paydel" data-v="${esc(p.id)}" aria-label="Remove check" style="min-height:32px;padding:0 10px">✕</button></span>`).join('')}</div>`:''}</div>`}).join('')}</div>`}`};
+function stateCheckSheet(kidId){const k=kid(kidId);const R0=monthRange(CP.m);
+ modal(`<h3>Record a state check</h3><p class="mute" style="margin:0">${esc(full(k))} · for ${esc(R0.name)}</p><form id="sc" class="form">
+ <label>Amount ($)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Date received<input name="date" type="date" value="${todayKey()}" required></label>
+ <label class="wide">Note (optional)<input name="note" placeholder="Check #, or paid with other children"></label>
+ <div class="row wide"><button type="button" data-act="close">Cancel</button><button class="btn-go" type="submit">Save check</button></div></form>`);
+ $('#sc').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));putPay({id:newId('p'),payer:'state',kid:k.id,fam:'state:'+k.id,famName:full(k),month:CP.m,amount:Math.round(+d.amount*100)/100,date:d.date,method:'State check (CCAP)',note:d.note.trim(),t:Date.now()});modal('');toast('State check saved')}}
+async function ccapPdf(k,m){const R0=monthRange(m),c=ccapMonth(k,m);
+ await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'});
+ doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(S.center,40,46);doc.setFontSize(12);doc.text('CCAP monthly attendance summary · '+R0.name,40,66);
+ doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Child: '+full(k)+(k.caseNo?'    Case/certificate #: '+k.caseNo:'')+'    Approved: '+(+k.ccapDays||5)+' days/week',40,86);
+ doc.text('Days attended: '+c.att.length+'    Absent: '+c.abs.length+'    Hours: '+c.hours.toFixed(2)+(c.pct!=null?'    Attendance: '+c.pct+'% of '+c.expected+' expected days':''),40,102);
+ let y=128;const X=[40,170,250,330,410];doc.setFillColor(235,241,255);doc.rect(36,y-13,540,20,'F');doc.setFont('helvetica','bold');['Date','Time in','Time out','Hours','Parent signed'].forEach((t,i)=>doc.text(t,X[i],y));y+=20;doc.setFont('helvetica','normal');
+ for(const d of daysBetween(R0.from,R0.to)){const vs=visits(d).filter(v=>v.in&&(v.in.kid===k.id)||v.out&&v.out.kid===k.id);const absent=S.log.some(e=>e.kid===k.id&&e.type==='absent'&&dayKey(e.t)===d);
+  if(!vs.length&&!absent)continue;if(y>740){doc.addPage();y=50}
+  const label=new Date(d+'T12:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+  if(!vs.length){doc.setTextColor(120);doc.text(label,X[0],y);doc.text('Absent',X[1],y);doc.setTextColor(0);y+=16;continue}
+  for(const v of vs){doc.text(label,X[0],y);doc.text(v.in?tm(v.in.t):'—',X[1],y);doc.text(v.out?tm(v.out.t):'not signed out',X[2],y);doc.text(v.in&&v.out?dur(v.out.t-v.in.t):'—',X[3],y);doc.text(v.in&&v.in.sig&&v.out&&v.out.sig?'In and out':v.in&&v.in.sig?'In only':v.out&&v.out.sig?'Out only':'—',X[4],y);y+=16}}
+ y+=20;if(y>700){doc.addPage();y=60}doc.setFontSize(9);doc.setTextColor(90);doc.text(doc.splitTextToSize('Taken from the daily sign-in/sign-out sheets signed by the parent at each drop-off and pick-up. Use it to complete the Child Care Certificate; it does not replace the state certificate.',530),40,y);
+ doc.setTextColor(0);doc.setFontSize(10);y+=40;doc.text('Parent signature: ______________________________   Date: __________',40,y);y+=28;doc.text('Provider signature: ____________________________   Date: __________',40,y);
+ return doc.output('blob')}
+function ccapCsv(m){const R0=monthRange(m);const rows=[['Month','Child','Case #','Approved days/week','Days attended','Expected days','Attendance %','Absent days','Hours','State daily rate','Co-pay','Estimated state payment','State checks received','Dates attended']];
+ for(const k of S.kids.filter(isCcap)){const c=ccapMonth(k,m);rows.push([R0.name,full(k),k.caseNo||'',+k.ccapDays||5,c.att.length,c.expected,c.pct??'',c.abs.length,c.hours.toFixed(2),(+k.ccapRate||0).toFixed(2),(+k.copay||0).toFixed(2),c.est.toFixed(2),c.got.toFixed(2),c.att.join(' ')])}
+ return '\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+
+/* ===== ENROLLMENT IMPORT ===== */
+const ENROLL_BASE=/github\.io$/.test(location.hostname)?new URL('enroll.html',location.href).href:'https://7stevecarrasco.github.io/daycare-checkin/enroll.html';
+const enrollLink=()=>ENROLL_BASE+'?c='+encodeURIComponent(S.center||'')+(S.enrollEmail?'&e='+encodeURIComponent(S.enrollEmail):'');
+function parseEnroll(text){const m=String(text).match(/ENROLLDATA\[([\s\S]*?)\]ENROLLDATA/);if(!m)return null;
+ try{const b=m[1].replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');const bin=atob(b+'==='.slice((b.length+3)%4));const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,ch=>ch.charCodeAt(0))));return j&&j.v===1&&j.child&&typeof j.child.first==='string'?j:null}catch(e){return null}}
+const str=(v,n=300)=>typeof v==='string'?v.slice(0,n).trim():'';
+function kidFromEnroll(j){const c=j.child||{},p1=j.p1||{},p2=j.p2||{},h=j.health||{},cc=j.ccap||{};
+ const notes=[h.allergies&&'Allergies: '+str(h.allergies),h.meds&&'Medications: '+str(h.meds),h.conditions&&'Medical: '+str(h.conditions),h.diet&&'Diet: '+str(h.diet)].filter(Boolean).join(' · ');
+ return{id:'k'+Date.now().toString(36),first:str(c.first,60),last:str(c.last,60),room:'',dob:/^\d{4}-\d{2}-\d{2}$/.test(c.dob||'')?c.dob:'',parents:[str(p1.name,80),str(p2.name,80)].filter(Boolean).join(', '),phone:str(p1.phone,40),
+  pickups:str(j.pickups,300),notes,photo:okPhoto(j.photo)?j.photo:'',docs:[],order:Date.now(),payer:cc.yes?'ccap':'family',caseNo:str(cc.case,40),copay:+cc.copay||'',
+  enr:{address:str(c.address),start:str(c.start,20),days:Array.isArray(c.days)?c.days.map(x=>str(x,3)).join(' '):'',hours:str(c.hours,60),p1:{name:str(p1.name,80),phone:str(p1.phone,40),email:str(p1.email,120),work:str(p1.work,120)},p2:{name:str(p2.name,80),phone:str(p2.phone,40),email:str(p2.email,120),work:str(p2.work,120)},
+   em:(Array.isArray(j.em)?j.em:[]).slice(0,3).map(e=>({name:str(e&&e.name,80),rel:str(e&&e.rel,40),phone:str(e&&e.phone,40)})).filter(e=>e.name),doctor:str(j.doc&&j.doc.name,80),doctorPhone:str(j.doc&&j.doc.phone,40),
+   perm:Object.fromEntries(['med','photo','trips','sun'].map(x=>[x,!!(j.perm&&j.perm[x])])),signedBy:str(j.sign&&j.sign.name,80),signedOn:str(j.sign&&j.sign.date,20)}}}
+function enrollRows(k){const e=k.enr;if(!e)return [];const yn=b=>b?'Yes':'No';
+ return [['Address',e.address],['Starts',e.start],['Schedule',[e.days,e.hours].filter(Boolean).join(' · ')],['Parent 1',[e.p1.name,e.p1.phone,e.p1.email,e.p1.work&&'Work: '+e.p1.work].filter(Boolean).join(' · ')],['Parent 2',[e.p2.name,e.p2.phone,e.p2.email,e.p2.work&&'Work: '+e.p2.work].filter(Boolean).join(' · ')],
+  ['Emergency contacts',e.em.map(x=>x.name+(x.rel?' ('+x.rel+')':'')+' '+x.phone).join(' · ')],['Doctor',[e.doctor,e.doctorPhone].filter(Boolean).join(' · ')],
+  ['Permissions','Emergency treatment: '+yn(e.perm.med)+' · Photos: '+yn(e.perm.photo)+' · Walks/trips: '+yn(e.perm.trips)+' · Sunscreen: '+yn(e.perm.sun)],['Form signed',[e.signedBy,e.signedOn].filter(Boolean).join(' · ')]].filter(r=>r[1])}
+async function addEnrolled(q){const j=q.enroll;let k=S.kids.find(x=>norm(full(x))===norm(str(j.child.first)+' '+str(j.child.last)));const isNew=!k;
+ q.busy=true;refreshQ();
+ if(isNew){k=kidFromEnroll(j);S.kids.push(k)}else{const n=kidFromEnroll(j);k.enr=n.enr;if(!k.photo&&n.photo)k.photo=n.photo}
+ let url='',assetId='';if(assets){try{const r=await assets.upload(q.file);url=r.url||('/_blob/'+r.id);assetId=r.id}catch(e){}}
+ k.docs.push({id:newId('d'),name:'Enrollment form (signed '+(str(j.sign&&j.sign.date,20)||todayKey())+').pdf',url,assetId,added:todayKey()});
+ await putKid(k);q.done=true;q.busy=false;q.kid=k.id;save(isNew?k.first+' added to your class':k.first+"'s enrollment form filed");refreshQ()}
+function enrollPanel(){return `<div class="panel" style="margin-bottom:18px"><div class="head" style="margin:0"><h3>Enrollment form for new families</h3><label class="filebtn" style="flex:none;padding:0 16px">Add from a filled-in form<input type="file" accept="application/pdf,.pdf" id="enin"></label></div>
+ <p class="mute" style="margin:0">Text or email this link to a new family. They fill it out and sign on their phone, then send you the PDF. Open it here with <b>Add from a filled-in form</b> and the child is added with everything filled in.</p>
+ <div class="row"><input readonly value="${esc(enrollLink())}" aria-label="Enrollment form link" style="flex:4;font-size:14px"><button data-act="encopy" style="flex:1">Copy link</button><a class="filebtn" href="${esc(enrollLink())}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;color:inherit">Open form</a></div>
+ ${S.enrollEmail?'':'<p class="mute" style="margin:0;font-size:14px">Tip: add your email in <b>Settings</b> so the form can address it to you.</p>'}</div>`}
 
 /* ===== 5. PAPERWORK EXPIRY ===== */
 const PAPER_KINDS=['Immunization record','Physical exam','Enrollment form','Emergency contacts','Medication permission','Other'];
@@ -395,13 +476,13 @@ const kioskCards=()=>S.kids.map((k,i)=>({k,i})).filter(({k})=>full(k).toLowerCas
  return `<button class="cub ${c}" data-act="kiosk" data-id="${k.id}">${av(k,i)}<b style="font-size:20px">${esc(k.first)} ${esc(k.last[0]||'')}.</b><span class="st ${c}">${esc(l)}</span></button>`}).join('')||'<p class="mute">No match.</p>';
 
 V.kids=()=>`<div class="head"><h2>Kids</h2><button class="btn-blue" data-act="addkid">+ Add a child</button></div>
- ${S.kids.length?paperPanel():''}${S.kids.length?`<div class="grid">${S.kids.map((k,i)=>`<div class="cub"><div class="who">${av(k,i)}<div><b>${esc(full(k))}</b><span class="mute">${esc(k.room)} · ${k.docs.length} file${k.docs.length===1?'':'s'}</span>${kidPaperState(k)?`<br><span class="xb ${kidPaperState(k)}">${kidPaperState(k)==='expired'?'Paperwork expired':'Paperwork expiring soon'}</span>`:''}</div></div>${k.notes?`<div class="mute">${esc(k.notes)}</div>`:''}<div class="row"><button data-act="open" data-id="${k.id}">Open file</button></div></div>`).join('')}</div>`:emptyKids()}`;
+ ${enrollPanel()}${S.kids.length?paperPanel():''}${S.kids.length?`<div class="grid">${S.kids.map((k,i)=>`<div class="cub"><div class="who">${av(k,i)}<div><b>${esc(full(k))}</b><span class="mute">${esc(k.room)} · ${k.docs.length} file${k.docs.length===1?'':'s'}</span>${kidPaperState(k)?`<br><span class="xb ${kidPaperState(k)}">${kidPaperState(k)==='expired'?'Paperwork expired':'Paperwork expiring soon'}</span>`:''}</div></div>${k.notes?`<div class="mute">${esc(k.notes)}</div>`:''}<div class="row"><button data-act="open" data-id="${k.id}">Open file</button></div></div>`).join('')}</div>`:emptyKids()}`;
 
 V.kid=id=>{const k=kid(id);if(!k)return V.kids();
  const ev=S.log.filter(e=>e.kid===k.id).slice(-15).reverse();
  return `<div class="head"><div class="who">${av(k)}<h2>${esc(full(k))}</h2></div><div class="row"><a href="#kids"><button>← All kids</button></a><button data-act="edit" data-id="${k.id}">Edit info</button></div></div>
  <div class="two"><div class="panel"><h3>Info</h3>
- <table><tbody>${[['Room',k.room],['Birthday',k.dob],['Parents',k.parents],['Phone',k.phone],['Can also pick up',k.pickups||'—'],['Notes / allergies',k.notes||'—']].map(([a,b])=>`<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+ <table><tbody>${[['Room',k.room],['Birthday',k.dob],['Parents',k.parents],['Phone',k.phone],['Can also pick up',k.pickups||'—'],['Notes / allergies',k.notes||'—'],['Who pays',isCcap(k)?'CCAP'+(k.caseNo?' · case '+k.caseNo:'')+' · co-pay '+money(k.copay||0)+'/month':k.rateType&&+k.rate?money(k.rate)+' '+RATE_LABEL[k.rateType]:'Family (no rate set)'],...enrollRows(k)].map(([a,b])=>`<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
  <h3>Recent sign in/out</h3>${ev.length?`<table class="stack"><thead><tr><th>Day</th><th>Time</th><th>What</th><th>By</th></tr></thead><tbody>${ev.map(e=>`<tr><td>${esc(dayKey(e.t))}</td><td>${tm(e.t)}</td><td>${e.type==='in'?'Dropped off':e.type==='out'?'Picked up':'Absent'}</td><td>${esc(e.by)}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Nothing yet.</p>'}</div>
  <div class="panel docs"><h3>Files &amp; paperwork</h3>${k.docs.length?`<div class="dl">${k.docs.slice().reverse().map(d=>`<div class="dli"><div>${d.url&&/^\/_blob\/|^https:\/\//.test(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>`:`<b>${esc(d.name)}</b>`+(d.reminder?' <span class="mute">(paper copy)</span>':' <span class="mute">(name only)</span>')}<br><span class="mute" style="font-size:13px">Added ${esc(d.added)}</span></div><label style="font-size:13px">Expires<input type="date" data-docexp="${esc(d.id)}" data-id="${k.id}" value="${esc(d.exp||'')}" aria-label="Expiration date for ${esc(d.name)}"></label>${expBadge(d)}<button class="btn-red" data-act="rmdoc" data-id="${k.id}" data-doc="${esc(d.id)}">Remove</button></div>`).join('')}</div>`:'<p class="mute">No files yet. Upload files, or add a reminder for papers you keep in a binder.</p>'}
  <div class="row"><a href="#upload" style="flex:1;display:flex"><button class="btn-blue" style="flex:1">Upload files</button></a><button data-act="xadd" data-id="${k.id}" style="flex:1">Add paperwork reminder</button></div></div></div>
@@ -414,7 +495,7 @@ V.upload=()=>`<div class="head"><h2>Upload files</h2><span class="mute">I read e
  <input type="file" id="fin" multiple hidden></label>
  <div style="display:grid;gap:10px;margin-top:18px" id="queue">${queueHTML()}</div>`;
 let Q=[];
-const queueHTML=()=>!Q.length?'':`<div class="head" style="margin:0"><h3>${Q.length} file${Q.length>1?'s':''}</h3>${Q.some(q=>q.kid&&!q.done)?'<button class="btn-go" data-act="fileall">File all matched</button>':''}</div>`+Q.map((q,i)=>`<div class="q"><div><div class="fn">${esc(q.file.name)}</div><div class="mute" style="font-size:14px">${esc(q.why)}</div></div>
+const queueHTML=()=>!Q.length?'':`<div class="head" style="margin:0"><h3>${Q.length} file${Q.length>1?'s':''}</h3>${Q.some(q=>q.kid&&!q.done&&!q.enroll)?'<button class="btn-go" data-act="fileall">File all matched</button>':''}</div>`+Q.map((q,i)=>q.enroll?`<div class="q" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="fn">${esc(q.file.name)}</div><div class="mute" style="font-size:14px">${esc(q.why)}</div></div>${q.done?`<a href="#kid-${esc(q.kid)}"><button>Open file</button></a>`:`<button class="btn-go" data-act="enadd" data-q="${i}" ${q.busy?'disabled':''}>${q.busy?'Adding…':'Add to class'}</button>`}</div>`:`<div class="q"><div><div class="fn">${esc(q.file.name)}</div><div class="mute" style="font-size:14px">${esc(q.why)}</div></div>
  <select data-q="${i}" ${q.done?'disabled':''}><option value="">Choose a child…</option>${S.kids.map(k=>`<option value="${k.id}" ${q.kid===k.id?'selected':''}>${esc(full(k))}</option>`).join('')}</select>
  <label style="font-size:13px">Expires (optional)<input type="date" data-qexp="${i}" value="${esc(q.exp||'')}" ${q.done?'disabled':''}></label>
  ${q.done?`<span class="st here">✓ Filed</span>`:`<button class="btn-blue" data-act="fileone" data-q="${i}" ${q.kid&&!q.busy?'':'disabled'}>${q.busy?'Saving…':'File it'}</button>`}</div>`).join('');
@@ -521,12 +602,13 @@ function settingsSheet(){modal(`<h3>Settings</h3><form id="sf" class="form">
  <label>Closing time (late pick-up after)<input name="closeTime" type="time" value="${esc(S.closeTime||'18:00')}"></label>
  <label>Warn about paperwork (days before)<input name="warnDays" type="number" min="1" max="180" value="${S.warnDays||30}"></label>
  <label>Late fee ($)<input name="lateAmt" type="number" min="0" step="0.01" value="${S.lateAmt??1}"></label>
+ <label class="wide">Email for enrollment forms<input name="enrollEmail" type="email" value="${esc(S.enrollEmail||'')}" placeholder="you@yourdaycare.com"></label>
  <label>…for every (minutes late)<input name="lateMin" type="number" min="1" max="60" value="${S.lateMin||1}"></label>
  <div id="serr" class="wide"></div>
  <div class="row wide"><button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Save</button></div></form>`);
  $('#sf').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
   if(d.c1||!S.tcode){if(d.c1.length<4)return $('#serr').innerHTML='<div class="msg">Use at least 4 digits or letters.</div>';if(d.c1!==d.c2)return $('#serr').innerHTML='<div class="msg">The two passcodes don\'t match.</div>';S.tcode=await hash(d.c1)}
-  putConfig({center:d.center.trim()||S.center,cutoff:d.cutoff||'13:00',lockMin:Math.max(1,Math.min(120,+d.lockMin||10)),tcode:S.tcode,closeTime:d.closeTime||'18:00',lateAmt:Math.max(0,+d.lateAmt||0),lateMin:Math.max(1,Math.min(60,+d.lateMin||1)),warnDays:Math.max(1,Math.min(180,+d.warnDays||30))});modal('');save('Settings saved')}}
+  putConfig({center:d.center.trim()||S.center,cutoff:d.cutoff||'13:00',lockMin:Math.max(1,Math.min(120,+d.lockMin||10)),tcode:S.tcode,closeTime:d.closeTime||'18:00',lateAmt:Math.max(0,+d.lateAmt||0),lateMin:Math.max(1,Math.min(60,+d.lateMin||1)),warnDays:Math.max(1,Math.min(180,+d.warnDays||30)),enrollEmail:(d.enrollEmail||'').trim()});modal('');save('Settings saved')}}
 function render(){
  let h=location.hash.slice(1)||(mode==='parent'?'checkin':'today');
  document.body.classList.toggle('parent',mode==='parent');
@@ -562,7 +644,12 @@ function kidForm(k){const n=!k;k=k||{first:'',last:'',room:'',dob:'',parents:'',
  modal(`<h3>${n?'Add a child':'Edit '+esc(k.first)}</h3><form id="kf" class="form">
  <div class="wide who"><span id="phprev">${av(k.first?k:{first:'?',last:'',photo:k.photo},0)}</span><div style="flex:1;display:grid;gap:6px"><span style="font-weight:700;font-size:14px">Photo (optional)</span><div class="row"><label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border-radius:14px;background:var(--blue);color:#fff;font-size:16px;cursor:pointer;position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Take photo<input type="file" accept="image/*" capture="environment" id="phcam" style="position:absolute;width:1px;height:1px;opacity:0"></label><label style="flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:16px;cursor:pointer;position:relative">Choose photo<input type="file" accept="image/*" id="phin" style="position:absolute;width:1px;height:1px;opacity:0"></label></div></div><input type="hidden" name="photo" id="phval" value="${okPhoto(k.photo)?k.photo:''}"></div>
  ${[['first','First name'],['last','Last name'],['room','Room / group'],['dob','Birthday','date'],['parents','Parents (comma between names)','text','wide'],['phone','Phone','tel','wide'],['pickups','Others allowed to pick up (comma between names)','text','wide'],['notes','Notes / allergies','text','wide']].map(([f,l,t,w])=>`<label class="${w||''}">${l}<input name="${f}" type="${t||'text'}" value="${esc(k[f])}" ${f==='first'||f==='last'?'required':''}></label>`).join('')}
- <label>Billing<select name="rateType"><option value="">No rate</option>${['hourly','daily','weekly'].map(v=>`<option value="${v}" ${k.rateType===v?'selected':''}>${v==='hourly'?'Per hour':v==='daily'?'Per day attended':'Per week attended'}</option>`).join('')}</select></label>
+ <label>Who pays<select name="payer"><option value="family" ${k.payer!=='ccap'?'selected':''}>Family pays</option><option value="ccap" ${k.payer==='ccap'?'selected':''}>CCAP (state assistance)</option></select></label>
+ <label>CCAP case / certificate #<input name="caseNo" value="${esc(k.caseNo||'')}" placeholder="Only for CCAP"></label>
+ <label>CCAP daily rate ($)<input name="ccapRate" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(k.ccapRate||'')}" placeholder="From approval letter"></label>
+ <label>Parent co-pay per month ($)<input name="copay" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(k.copay??'')}" placeholder="From approval letter"></label>
+ <label class="wide">CCAP approved days per week<select name="ccapDays">${[5,4,3,2,1].map(n=>`<option ${(+k.ccapDays||5)===n?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>Billing (families who pay)<select name="rateType"><option value="">No rate</option>${['hourly','daily','weekly'].map(v=>`<option value="${v}" ${k.rateType===v?'selected':''}>${v==='hourly'?'Per hour':v==='daily'?'Per day attended':'Per week attended'}</option>`).join('')}</select></label>
  <label>Rate ($)<input name="rate" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(k.rate||'')}" placeholder="0.00"></label>
  <div class="row wide">${n?'':`<button type="button" class="btn-red" data-act="delkid" data-id="${k.id}">Remove child</button>`}<button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Save</button></div></form>`);
  $('#phcam').onchange=$('#phin').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const d=await shrink(f);$('#phval').value=d;$('#phprev').innerHTML=`<img class="av" alt="" src="${d}" style="object-fit:cover">`}catch(e){toast("Couldn't read that picture")}};
@@ -598,7 +685,7 @@ function match(name,text){
 }
 async function addFiles(files){
  for(const f of files){const q={file:f,why:'Reading…'};Q.push(q);
-  refreshQ();try{const t=await readText(f);Object.assign(q,match(f.name,t))}catch(e){Object.assign(q,match(f.name,''));q.why+=' (couldn\'t read inside the file)'}refreshQ()}
+  refreshQ();try{const t=await readText(f);const en=parseEnroll(t);if(en){q.enroll=en;const ex=S.kids.find(x=>norm(full(x))===norm(str(en.child.first)+' '+str(en.child.last)));q.why=ex?'Enrollment form for '+full(ex)+' — already in your class; the form will be filed':'Enrollment form for a new child: '+str(en.child.first)+' '+str(en.child.last)}else Object.assign(q,match(f.name,t))}catch(e){Object.assign(q,match(f.name,''));q.why+=' (couldn\'t read inside the file)'}refreshQ()}
 }
 const refreshQ=()=>{const el=$('#queue');if(el)el.innerHTML=queueHTML()};
 async function fileOne(q){
@@ -654,8 +741,13 @@ document.addEventListener('click',async ev=>{
  if(a==='bxls'){const P=period();await loadRange(P.from,P.to);await offer(`Billing ${P.from} to ${P.to}.csv`,billCsv(P),null)}
  if(a==='binv'){const P=period();await loadRange(P.from,P.to);b.disabled=true;try{const f=families().find(x=>x.key===b.dataset.v);await offer(`Invoice ${f.name.replace(/[^A-Za-z0-9 ]+/g,' ').trim()} ${P.from}.pdf`,await invoicePdf(b.dataset.v,P),null)}catch(e){toast("Couldn't make the invoice")}b.disabled=false}
  if(a==='xadd')paperSheet(id);
+ if(a==='stchk')stateCheckSheet(id);
+ if(a==='cpdf'){const k=kid(id);b.disabled=true;try{await offer(`CCAP ${full(k)} ${CP.m}.pdf`,await ccapPdf(k,CP.m),null)}catch(e){toast("Couldn't make the PDF")}b.disabled=false}
+ if(a==='cxls'){const R0=monthRange(CP.m);await loadRange(R0.from,R0.to);await offer(`CCAP ${CP.m}.csv`,ccapCsv(CP.m),null)}
+ if(a==='encopy'){try{await navigator.clipboard.writeText(enrollLink());toast('Link copied — paste it in a text or email')}catch(e){toast('Select the link and copy it')}}
  if(a==='fileone')fileOne(Q[b.dataset.q]);
- if(a==='fileall')for(const q of Q)if(q.kid&&!q.done)await fileOne(q);
+ if(a==='fileall')for(const q of Q)if(q.kid&&!q.done&&!q.enroll)await fileOne(q);
+ if(a==='enadd'){const q=Q[b.dataset.q];if(q&&!q.done&&!q.busy)await addEnrolled(q)}
  if(a==='dlpdf'||a==='dlcsv')await loadDay(b.dataset.day);
  if(a==='dlpdf'){const d=b.dataset.day;b.disabled=true;try{const blob=await pdfFor(d);await offer(`Sign-in sheet ${d}.pdf`,blob,d)}catch(e){toast('Couldn\'t make the PDF')}b.disabled=false}
  if(a==='dlcsv'){const d=b.dataset.day;await offer(`Sign-in sheet ${d}.csv`,csvFor([d]),null)}
@@ -674,6 +766,8 @@ document.addEventListener('change',ev=>{
  if(ev.target.id==='hd'){histDay=ev.target.value||todayKey();render();loadDay(histDay)}
  if(ev.target.id==='rd'){repDay=ev.target.value||todayKey();loadDay(repDay);loadRep(repDay);render()}
  if(ev.target.id==='repall'){repAll=ev.target.checked;render()}
+ if(ev.target.id==='cpm'){CP.m=ev.target.value;render()}
+ if(ev.target.id==='enin'&&ev.target.files.length){const fs=[...ev.target.files];location.hash='upload';setTimeout(()=>addFiles(fs),50)}
  if(ev.target.id==='bfrom'||ev.target.id==='bto'){BP[ev.target.id==='bfrom'?'from':'to']=ev.target.value;if(BP.from&&BP.to&&BP.from>BP.to)[BP.from,BP.to]=[BP.to,BP.from];render()}
  if(ev.target.dataset.gk&&G){ev.target.checked?G.picked.add(ev.target.dataset.gk):G.picked.delete(ev.target.dataset.gk);groupSheet()}
  if(ev.target.dataset.docexp){const k=kid(ev.target.dataset.id),d=k&&k.docs.find(x=>x.id===ev.target.dataset.docexp);if(d){if(ev.target.value)d.exp=ev.target.value;else delete d.exp;putKid(k);save('Expiration date saved')}}
