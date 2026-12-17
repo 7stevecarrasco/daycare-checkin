@@ -119,6 +119,19 @@ hours, so the government can easily see when each kid was signed in and out.
 
 ---
 
+**11. Daily reports, billing and paperwork reminders**
+```text
+Add three things. 1) Daily reports for parents: teachers log meals, naps, diapers or
+potty, mood, notes and photos for each child (and for a whole group at once), and
+parents see the report when they check out. 2) Billing from the hours: a rate per
+child (per hour, per day or per week attended), a closing time with a late pick-up
+fee, totals per family for any week or month, recorded payments, and an invoice PDF.
+3) Paperwork reminders: expiration dates on each child's documents, a warning 30 days
+before, and a red dot on the child's tile once something expires.
+```
+
+---
+
 ## Step 2: Polish
 
 Ideas to ask for next:

@@ -18,6 +18,9 @@ It was built in one evening by a daycare owner talking to Claude, with no coding
 | **Daily sign-in sheets** | One row per visit: child, time in, signature in, time out, signature out, hours. Download as a signed **PDF** or for **Excel**. |
 | **Parent side and teacher side** | Parents only see the check-in tiles. Kids' files, uploads, notes and sheets need a teacher passcode. Locks itself after a few idle minutes. |
 | **Kids' files** | Parents, phone, people allowed to pick up, allergies and notes, plus a photo. |
+| **Daily reports for parents** | Log meals, naps, diapers and potty, mood, notes and photos, one child at a time or with **Quick log for a group**. Parents see the report when they check out, and teachers can copy it to text a parent. |
+| **Billing from the hours** | Set each child's rate (per hour, per day or per week attended), a closing time and a late pick-up fee. The Billing tab totals each family (siblings together) for any week or month, tracks payments, and makes a PDF invoice or an Excel file. |
+| **Paperwork reminders** | Give any document an expiration date (immunizations, physicals, enrollment forms), even papers kept in a binder. You get a warning 30 days ahead and a red dot on the child's tile once something expires. |
 | **Smart file upload** | Drop in PDFs, Word or text files and the app finds the child's name inside and files the document under that child. |
 
 <p>
@@ -65,10 +68,10 @@ One self-contained HTML file: plain HTML, CSS and JavaScript, no framework and n
 
 Ideas, bug reports and pull requests are welcome. Some good next features:
 
-- Weekly and monthly hours per child (for billing)
 - Spanish / other language toggle
 - Text the parent when their child is checked in
 - Staff clock-in and clock-out
+- Medicine log and incident reports with parent signature
 - Classroom ratios (children per teacher) warning
 
 ## License
