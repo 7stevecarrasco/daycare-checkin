@@ -592,8 +592,8 @@ async function pdfFor(day){
 }
 
 /* parent side / teacher side */
-let mode=null;try{mode=localStorage.getItem('daycare-mode')}catch(e){}
-const bootMode=mode;let unlocked=false;
+var mode=null;try{mode=localStorage.getItem('daycare-mode')}catch(e){}
+var bootMode=mode,unlocked=false;
 if(!S.tcode)mode='teacher';else if(mode!=='teacher')mode='parent';
 function setMode(m){mode=m;unlocked=m==='teacher';try{localStorage.setItem('daycare-mode',m)}catch(e){}modal('');K=null;location.hash=m==='parent'?'checkin':'today';render()}
 async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sprouts:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'p:'+s}}
