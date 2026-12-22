@@ -56,7 +56,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 <main id="app"><p>Loading…</p></main>
 
 <script>
-{
+(function(){
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P=new URLSearchParams(location.search);
@@ -193,7 +193,7 @@ document.addEventListener('change',ev=>{const el=ev.target;
  if(el.dataset.r){D.ccap.yes=el.dataset.r==='yes';save();render()}});
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{L=b.dataset.lang;try{localStorage.setItem('enroll-lang',L)}catch(e){}render()});
 render();
-}
+})();
 </script>
 </body>
 </html>
