@@ -127,7 +127,7 @@ body.parent nav{display:none}body.parent .top{padding-bottom:14px}
 <div id="modal"></div><div id="toast"></div>
 
 <script>
-{
+(function(){
 const KEY='daycare-cache-v2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -803,6 +803,6 @@ addEventListener('hashchange',()=>{modal('');R=null;G=null;render();scrollTo(0,0
 render();
 setInterval(()=>{for(const el of document.querySelectorAll('.clk'))el.textContent=clock(+el.dataset.base+Date.now()-el.dataset.since)},1000);
 setTimeout(autoAbsent,4000);setInterval(autoAbsent,30000);
-}
+})();
 </script>
 </body></html>
