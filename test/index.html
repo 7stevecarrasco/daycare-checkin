@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEST · Daycare Check-In</title>
+<meta name="claude:search" content="A friendly daycare app for a childcare center. Staff keep a roster of children, mark attendance on a colorful board, and open each child's file. Parents tap their child's picture, tap their name and sign with a finger at every drop-off and pick-up, and each day's signed sheet downloads as a PDF or spreadsheet. Uploaded documents are scanned for children's names and filed to the right child. Also called a child care sign-in sheet, attendance tracker or check-in kiosk.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, cheerful, calm — a classroom front desk, big obvious buttons.
+   IDEA: the cubby wall by the door: one colourful cubby per child.
+   PICTURE: the grid of child cubbies is the picture on every screen.
+   COLOUR and TYPE: crayon blue dominant, sunflower yellow support, tomato accent; Fredoka + Nunito.
+   LAYOUT: top bar with tabs, one working area below; stacks on phones. */
+:root{color-scheme:light dark;--sun:#ffc533;--bg:#fffaf0;--card:#fff;--ink:#1c2333;--mute:#5c6577;--line:#ecdfc6;--blue:#2563d9;--red:#e2492b;--go:#1f8a52;--soft:#eaf1ff}@media (prefers-color-scheme:dark){:root{--bg:#151820;--card:#20242f;--ink:#f4f1ea;--mute:#a9afbd;--line:#333849;--blue:#6f9dff;--red:#ff7a5c;--go:#4fd08b;--soft:#24304a}}:root[data-theme=light]{color-scheme:light;--bg:#fffaf0;--card:#fff;--ink:#1c2333;--mute:#5c6577;--line:#ecdfc6;--blue:#2563d9;--red:#e2492b;--go:#1f8a52;--soft:#eaf1ff}:root[data-theme=dark]{color-scheme:dark;--bg:#151820;--card:#20242f;--ink:#f4f1ea;--mute:#a9afbd;--line:#333849;--blue:#6f9dff;--red:#ff7a5c;--go:#4fd08b;--soft:#24304a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:8px 16px;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn-blue{background:var(--blue);border-color:var(--blue);color:#fff}.btn-go{background:var(--go);border-color:var(--go);color:#fff}.btn-red{color:var(--red)}
+input,select,textarea{width:100%;min-height:44px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px}
+label{font-weight:700;font-size:14px;display:grid;gap:4px}
+.mute{color:var(--mute)}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<script>window.addEventListener("error",function(e){if(document.getElementById("oldwarn"))return;var d=document.createElement("div");d.id="oldwarn";d.style.cssText="background:#fde0d8;color:#7a1d0b;padding:14px;font:600 16px sans-serif;border-bottom:3px solid #e2492b";d.textContent="Something went wrong loading the app. Please update this tablet (Settings > General > Software Update) and reload. Details: "+(e.message||"unknown");document.body.insertBefore(d,document.body.firstChild)});</script>
+
+<style>
+.top{background:var(--blue);color:#fff;padding:14px max(4vw,16px) 0}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.brand h1{font-size:clamp(24px,4vw,34px)}.brand .date{opacity:.9;font-weight:700}
+.logo{width:44px;height:44px;flex:none}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:12px}
+nav a{flex:none;color:#fff;text-decoration:none;font-weight:800;padding:10px 16px 12px;border-radius:14px 14px 0 0;opacity:.85}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+</style>
+<header class="top" id="top">
+ <div class="brand">
+  <div style="display:flex;align-items:center;gap:12px">
+   <svg class="logo" viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="15" width="38" height="26" rx="6" fill="#ffc533"/><path d="M22 3 L41 17 H3 Z" fill="#ff7a5c"/><rect x="17" y="26" width="10" height="15" rx="3" fill="#2563d9"/><circle cx="10" cy="26" r="3.5" fill="#fff"/><circle cx="34" cy="26" r="3.5" fill="#fff"/></svg>
+   <h1 id="cname">Daycare</h1><span style="background:#ff7a1a;color:#fff;font:800 13px sans-serif;padding:4px 10px;border-radius:999px">TEST VERSION</span>
+  </div>
+  <div class="date" id="today"></div>
+ </div>
+ <nav id="nav">
+  <a href="#today">Today</a><a href="#checkin">Parent sign in/out</a><a href="#reports">Daily reports</a><a href="#kids">Kids</a><a href="#billing">Billing</a><a href="#ccap">CCAP</a><a href="#upload">Upload files</a><a href="#history">Sign-in sheets</a>
+ </nav>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 60px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head h2{font-size:clamp(26px,3.6vw,40px)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px;background:var(--soft);white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
+.cub{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;display:grid;gap:10px;position:relative}
+.cub.here{border-color:var(--go);box-shadow:0 4px 0 color-mix(in srgb,var(--go) 35%,transparent)}
+.cub.out{opacity:.82}
+.who{display:flex;gap:12px;align-items:center}
+.av{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;font:600 22px Fredoka,sans-serif;color:#1c2333;flex:none}
+.who b{font-size:18px;display:block;line-height:1.2}
+.st{font-weight:800;font-size:14px}.st.here{color:var(--go)}.st.out{color:var(--mute)}.st.no{color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1}
+.empty{border:3px dashed var(--line);border-radius:20px;padding:40px 20px;text-align:center}
+.sample{font-size:13px;color:var(--mute);margin:-8px 0 14px}
+</style>
+<main id="app"></main>
+
+<style>
+.kiosk .cub{cursor:pointer;place-items:center;text-align:center;padding:22px 12px;min-height:44px}
+.class{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}
+.tile{display:grid;justify-items:center;align-content:start;gap:8px;padding:18px 10px 14px;border-radius:22px;border:3px solid var(--line);background:var(--card);text-align:center;transition:transform .15s}
+.tile:hover{transform:translateY(-3px)}.tile .av{width:96px;height:96px;border-radius:28px;font-size:36px}.tile b{font-size:18px;line-height:1.2}.tile .st{font-size:13px}
+.tile .clk{font:600 18px Fredoka,sans-serif;font-variant-numeric:tabular-nums}.tile .hrs{font-size:14px;color:var(--ink)}.st.abs{color:var(--mute)}.tile.abs .av{opacity:.45;filter:grayscale(.7)}
+.tile.here{border-color:var(--go);box-shadow:0 4px 0 color-mix(in srgb,var(--go) 35%,transparent)}.tile.out .av{opacity:.6}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choice.one{grid-template-columns:1fr}.choice button{min-height:110px;font-size:24px;font-family:Fredoka;border-radius:20px}
+.kiosk .av{width:88px;height:88px;border-radius:26px;font-size:34px}
+.kiosk .cub:hover{transform:translateY(-3px)}.cub{transition:transform .15s}
+.veil{position:fixed;inset:0;background:rgb(10 14 25/.55);display:grid;place-items:center;padding:16px;z-index:9}
+.sheet{background:var(--card);border-radius:24px;padding:clamp(18px,3vw,30px);width:min(560px,100%);max-height:92vh;overflow:auto;display:grid;gap:14px}
+.sheet h3{font-size:28px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{min-height:56px;font-size:18px}.seg .on{background:var(--sun);border-color:#e0a800;color:#1c2333}
+.sigbox{position:relative;border:3px dashed var(--blue);border-radius:16px;background:#fff;touch-action:none;aspect-ratio:5/2;width:100%}
+.sigbox canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.sigbox span{position:absolute;left:14px;bottom:10px;color:#8a93a6;font-weight:700;pointer-events:none}
+.sigbox .x{position:absolute;left:12px;right:12px;bottom:34px;border-bottom:2px solid #d5dbe6;pointer-events:none}
+.sig{width:120px;height:48px;background:#fff;border-radius:8px;border:1px solid var(--line);display:block}
+.visits td{vertical-align:middle}.visits .tm{white-space:nowrap;font-variant-numeric:tabular-nums}.absrow td{color:var(--mute)}.absrow td b{color:var(--ink)}
+.days{display:grid;gap:8px}.day{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px}.day b{flex:1;min-width:160px}
+.banner{background:#ffeaa6;background:color-mix(in srgb,var(--sun) 30%,var(--card));border:2px solid #e0a800;border-radius:16px;padding:12px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px;font-weight:700}
+.msg{border-radius:14px;padding:10px 14px;font-weight:700;background:#fde0d8;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.big-ok{text-align:center;display:grid;gap:10px;place-items:center}.big-ok svg{width:96px;height:96px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.form .wide{grid-column:1/-1}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}}
+.drop{border:3px dashed var(--blue);border-radius:24px;padding:36px 20px;text-align:center;background:var(--soft);display:grid;gap:10px;place-items:center}
+.drop.over{background:#ffeaa6;background:color-mix(in srgb,var(--sun) 35%,var(--soft))}
+.q{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+@media(max-width:700px){.q{grid-template-columns:minmax(0,1fr)}}
+.fn{font-weight:800;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--mute)}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px;align-content:start}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.docs a{color:var(--blue);font-weight:800}
+.tools{display:flex;gap:8px;flex-wrap:wrap}.tools button{background:rgb(255 255 255/.16);border-color:rgb(255 255 255/.4);color:#fff;min-height:40px;padding:6px 14px}
+body.parent nav{display:none}body.parent .top{padding-bottom:14px}
+.code{font:600 32px Fredoka,sans-serif;text-align:center;letter-spacing:.3em}
+.repc{display:flex;flex-direction:column}.repc>.row{margin-top:auto}.repc>.row>button{min-height:48px}
+.dl{display:grid;gap:10px}.dli{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}.dli>div:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}.dli input{max-width:170px}
+.rep{display:grid;gap:6px;font-size:15px}.bring{background:#ffeaa6;background:color-mix(in srgb,var(--sun) 35%,var(--card));border:2px solid #e0a800;border-radius:14px;padding:10px 14px;display:grid;gap:2px;font-size:17px}.bring b{font-family:Fredoka,sans-serif;font-size:19px}
+.repph.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.repph.big button{padding:0;border:0;border-radius:14px;overflow:hidden;min-height:0;aspect-ratio:1}.repph.big img{width:100%;height:100%;object-fit:cover;border-radius:0}
+.pview{position:fixed;inset:0;background:rgb(0 0 0/.88);z-index:20;display:grid;place-items:center;padding:16px}.pview img{max-width:100%;max-height:82vh;border-radius:12px}.pview button{position:absolute;top:16px;right:16px;background:#fff}
+.pnote{display:block;font-size:12px;font-weight:800;color:#7a5600;background:#ffeaa6;background:color-mix(in srgb,var(--sun) 45%,transparent);border-radius:8px;padding:2px 8px;margin-top:2px}.repl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}.repl b{color:var(--mute);font-weight:800}
+.repph{display:flex;gap:6px;flex-wrap:wrap}.repph img{width:72px;height:72px;object-fit:cover;border-radius:12px}
+.rgrp{display:grid;gap:8px;border-top:2px solid var(--line);padding-top:12px}.rgrp>b{font-family:Fredoka,sans-serif;font-size:18px}
+.chips button{min-height:44px}.filebtn{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:16px;cursor:pointer}.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.tline{list-style:none;margin:0;padding:0;display:grid;gap:6px}.tline li{display:flex;gap:10px;align-items:center;font-size:15px}.tline .tm{color:var(--mute);min-width:72px;white-space:nowrap}.tline li>span:nth-child(2){flex:1}.tline img{width:44px;height:44px;object-fit:cover;border-radius:8px}.tline button{min-height:36px;padding:0 12px}
+.gkids{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.gkids label{display:grid;justify-items:center;gap:4px;padding:8px;border:2px solid var(--line);border-radius:14px;cursor:pointer;font-weight:700}.gkids label:has(input:checked){border-color:var(--blue);background:var(--soft)}.gkids .av{width:48px;height:48px;font-size:18px;border-radius:14px}.gkids input{width:20px;min-height:20px}
+.btot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.btot div{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:grid}.btot span{color:var(--mute);font-weight:700;font-size:14px}.btot b{font:600 30px Fredoka,sans-serif}
+.owe{color:var(--red)}.paid{color:var(--go)}.fams{display:grid;gap:16px}.pays{display:flex;flex-wrap:wrap;gap:8px}.pays span{background:var(--soft);border-radius:12px;padding:4px 4px 4px 12px;font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center}
+.xb{display:inline-block;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px;white-space:nowrap}.xb.expired{background:#fde0d8;background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}.xb.soon{background:#ffeaa6;background:color-mix(in srgb,var(--sun) 40%,transparent);color:#7a5600}.xb.ok{background:var(--soft);color:var(--mute)}
+.tile{position:relative}.pdot{position:absolute;top:10px;right:10px;width:16px;height:16px;border-radius:50%;border:3px solid var(--card)}.pdot.expired{background:var(--red)}.pdot.soon{background:var(--sun)}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dchips span{background:var(--soft);border-radius:10px;padding:3px 10px;font-weight:700;font-size:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:800;z-index:10;max-width:90vw}
+</style>
+<div id="modal"></div><div id="toast"></div>
+
+<script>
+(function(){
+const KEY='daycare-test-cache-v2';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={center:'Daycare',cutoff:'13:00',lockMin:10,tcode:'',kids:[],log:[],saved:[],closed:[],rep:{},pay:[],closeTime:'18:00',lateAmt:1,lateMin:1,warnDays:30,enrollEmail:''};
+try{const L=JSON.parse(localStorage.getItem(KEY)||'null');if(L&&L.kids)S=Object.assign(S,L)}catch(e){}
+let ready=false;
+const COLORS=['#ffc533','#8fd3ff','#ffa38f','#b7e48c','#d7b8ff','#ffd1e8','#9ee7d8','#ffdd8a'];
+const pad2=n=>String(n).padStart(2,'0');
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+const todayKey=()=>dayKey(Date.now());
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const kid=id=>S.kids.find(k=>k.id===id);
+const full=k=>k.first+' '+k.last;
+const list=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
+const okPhoto=p=>typeof p==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p);
+const av=(k,i)=>okPhoto(k.photo)?`<img class="av" alt="" src="${k.photo}" style="object-fit:cover">`:`<div class="av" style="background:${COLORS[(i ?? S.kids.indexOf(k))%COLORS.length]}">${esc((k.first[0]||'')+(k.last[0]||''))}</div>`;
+function status(k,day=todayKey()){let last=null;for(const e of S.log)if(e.kid===k.id&&dayKey(e.t)===day)last=e;return last}
+function stLabel(e){if(!e)return['no','Not here yet'];if(e.type==='in')return['here','Here since '+tm(e.t)];if(e.type==='out')return['out','Went home '+tm(e.t)];return['abs',e.auto?'Absent · no sign-in by '+cutLabel():'Absent today']}
+/* hours stayed */
+const dur=ms=>{const m=Math.round(ms/60000);return Math.floor(m/60)+'h '+pad2(m%60)+'m'};
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/3600)+':'+pad2(Math.floor(s/60)%60)+':'+pad2(s%60)};
+const hrs=ms=>(ms/3600000).toFixed(2);
+function stays(day){const out={},per={};
+ for(const e of S.log.filter(e=>dayKey(e.t)===day).sort((a,b)=>a.t-b.t)){if(e.type==='absent')continue;const p=per[e.kid]||(per[e.kid]={ms:0,open:null});
+  if(e.type==='in'){if(p.open==null)p.open=e.t}else if(e.type==='out'&&p.open!=null){const d=e.t-p.open;p.ms+=d;out[e.id]=d;p.open=null}}
+ return{per,out}}
+/* automatic absent */
+const cutLabel=()=>{const[hh,mm]=(S.cutoff||'13:00').split(':').map(Number);return new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+function cutAt(day){const[y,mo,d]=day.split('-').map(Number),[hh,mm]=(S.cutoff||'13:00').split(':').map(Number);return new Date(y,mo-1,d,hh,mm).getTime()}
+async function autoAbsent(){if(!ready||!db||autoAbsent.busy)return;autoAbsent.busy=true;let n=0;const today=todayKey();
+ try{const mark=async day=>{for(const k of S.kids)if(!status(k,day)){await putEvent({id:'a'+day.replace(/-/g,'')+k.id,kid:k.id,name:full(k),type:'absent',t:cutAt(day),by:'Automatic',staff:true,auto:true});n++}};
+ for(const d of Object.keys(daysLive))if(d<today&&!S.closed.includes(d)){await mark(d);await putConfig({closed:{[d]:1}})}
+ if(Date.now()>=cutAt(today))await mark(today);
+ if(n){toast(n+' marked absent automatically');render()}}finally{autoAbsent.busy=false}}
+
+/* saving: a shared database, so nothing reloads */
+let db=null,assets=null,dbNote='';
+const daysLive={},daysOld={};
+function rebuildLog(){const all={...daysOld,...daysLive};S.log=Object.values(all).flatMap(d=>Object.values(d||{})).filter(e=>e&&e.kid&&e.t).sort((a,b)=>a.t-b.t)}
+function cache(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function toast(m){const t=$('#toast');t.innerHTML=`<div class="toast">${esc(m)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',2600)}
+function save(m){cache();if(m)toast(m);render()}
+const fail=e=>{const c=e&&e.code;toast(c==='quota_exceeded'?'Storage is full — download and clear old records':c==='invalid_argument'?'You can view but not change this app':'Couldn\'t save — check the internet and try again')};
+async function putKid(k){if(!db)return save();try{await db.doc('kids/'+k.id).set(JSON.parse(JSON.stringify(k)))}catch(e){fail(e)}}
+async function delKid(id){if(!db)return save();try{await db.doc('kids/'+id).delete()}catch(e){fail(e)}}
+async function putConfig(patch){for(const[k,v]of Object.entries(patch)){if(k==='saved'||k==='closed'){for(const d of Object.keys(v))if(!S[k].includes(d))S[k].push(d)}else S[k]=v}
+ if(!db)return save();const ref=db.doc('config/main');try{await ref.update(patch)}catch(e){if(e&&e.code==='invalid_argument'){try{await ref.set(cfgBody())}catch(x){fail(x)}}else fail(e)}}
+const cfgBody=()=>({center:S.center,cutoff:S.cutoff,lockMin:S.lockMin,tcode:S.tcode,closeTime:S.closeTime,lateAmt:S.lateAmt,lateMin:S.lateMin,warnDays:S.warnDays,enrollEmail:S.enrollEmail,saved:Object.fromEntries(S.saved.map(d=>[d,1])),closed:Object.fromEntries(S.closed.map(d=>[d,1]))});
+async function putEvent(e){const d=dayKey(e.t);(daysLive[d]=daysLive[d]||{})[e.id]=e;rebuildLog();
+ if(!db)return save();const ref=db.doc('days/'+d);
+ try{await ref.update({events:{[e.id]:e}})}catch(x){if(x&&x.code==='invalid_argument'){try{await ref.set({day:d,events:{...daysLive[d]}})}catch(y){fail(y)}}else fail(x)}
+ try{await db.doc('meta/days').update({days:{[d]:1}})}catch(x){try{await db.doc('meta/days').set({days:Object.fromEntries(allDays().map(k=>[k,1]))})}catch(y){}}}
+function addLog(k,type,by,staff,sig){const e={id:'e'+Date.now()+Math.random().toString(36).slice(2,5),kid:k.id,name:full(k),type,t:Date.now(),by,staff:!!staff};if(sig)e.sig=sig;putEvent(e);return e}
+let dayIndex=[];
+async function loadDay(d){if(!db||daysLive[d]||daysOld[d])return;try{const s=await db.doc('days/'+d).get();if(s.exists){daysOld[d]={...(s.data().events||{})};rebuildLog();render()}}catch(e){}}
+async function loadAllDays(){if(!db)return;try{const s=await db.collection('days').get();for(const x of s.docs)if(!daysLive[x.id])daysOld[x.id]={...(x.data().events||{})};rebuildLog()}catch(e){fail(e)}}
+if(window.claude&&window.claude.use){
+ window.claude.use('assets').then(a=>assets=a).catch(()=>{});
+ window.claude.use('db').then(d=>{db=d;if(!db){dbNote='Not connected — changes stay on this device only.';ready=true;render();return}
+  const got={k:0,c:0,d:0},done=()=>{if(!ready&&got.k&&got.c&&got.d){ready=true;dbNote='';clearTimeout(slow);render();setTimeout(autoAbsent,1500)}};
+  const slow=setTimeout(()=>{if(!ready){dbNote='Still connecting… showing the last saved copy.';render()}},10000);
+  const err=e=>{dbNote='Lost connection to the saved data. Reopen the app.';render()};
+  db.collection('kids').onSnapshot(s=>{S.kids=s.docs.map(x=>({...JSON.parse(JSON.stringify(x.data())),id:x.id})).sort((a,b)=>(a.order||0)-(b.order||0)||a.first.localeCompare(b.first));if(!s.metadata.fromCache)got.k=1;cache();done();render()},err);
+  db.doc('config/main').onSnapshot(s=>{const c=s.exists?s.data():{};Object.assign(S,{center:c.center||S.center,cutoff:c.cutoff||'13:00',lockMin:c.lockMin||10,tcode:c.tcode||'',closeTime:c.closeTime||'18:00',lateAmt:c.lateAmt??1,lateMin:c.lateMin||1,warnDays:c.warnDays||30,enrollEmail:c.enrollEmail||'',saved:Object.keys(c.saved||{}),closed:Object.keys(c.closed||{})});
+   if(!s.metadata.fromCache){got.c=1;if(S.tcode&&!unlocked&&bootMode!=='teacher'&&mode==='teacher'){mode='parent'}}cache();done();render()},err);
+  const since=new Date(Date.now()-62*864e5),sinceKey=dayKey(since);
+  db.collection('days').where('day','>=',sinceKey).onSnapshot(s=>{for(const k of Object.keys(daysLive))delete daysLive[k];for(const x of s.docs)daysLive[x.id]={...(x.data().events||{})};rebuildLog();if(!s.metadata.fromCache)got.d=1;cache();done();render()},err);
+  db.collection('reports').where('day','>=',sinceKey).onSnapshot(s=>{for(const x of s.docs)S.rep[x.id]={...(x.data().items||{})};cache();render();refreshRepSheet()},()=>{});
+  db.collection('payments').onSnapshot(s=>{S.pay=s.docs.map(x=>({...x.data(),id:x.id}));cache();render()},()=>{});
+  db.doc('meta/days').onSnapshot(s=>{dayIndex=s.exists?Object.keys(s.data().days||{}):[];render()},()=>{});
+ }).catch(()=>{ready=true;dbNote='Not connected — changes stay on this device only.';render()});
+}else{ready=true;
+ /* running on its own (not inside Claude): start with a sample class the first time */
+ let had=false;try{had=!!localStorage.getItem(KEY)}catch(e){}
+ if(!had&&!S.kids.length){S.center='Little Sprouts Daycare';S.kids=[['Sofia','Martinez','Ana Martinez, Luis Martinez'],['Liam','Johnson','Keisha Johnson'],['Emma','Nguyen','Thao Nguyen'],['Noah','Kowalski','Anna Kowalski'],['Mia','Brown','Jessica Brown'],['Mateo','Garcia','Carmen Garcia']].map((x,i)=>({id:'k'+(i+1),first:x[0],last:x[1],room:i%2?'Ladybugs':'Bumblebees',dob:'',parents:x[2],phone:'',pickups:'',notes:'',docs:[],order:i+1,rateType:'hourly',rate:6}));cache()}
+}
+const isSample=()=>S.kids.some(k=>k.id==='k1'&&k.first==='Sofia')&&S.kids.some(k=>k.id==='k2'&&k.first==='Liam');
+
+/* views */
+const V={};
+/* ===== shared helpers for the new features ===== */
+const money=n=>'$'+(Math.round((+n||0)*100)/100).toFixed(2);
+const addDays=(d,n)=>{const[y,m,dd]=d.split('-').map(Number);return dayKey(new Date(y,m-1,dd+n,12).getTime())};
+const daysBetween=(a,b)=>{const out=[];for(let d=a;d<=b;d=addDays(d,1))out.push(d);return out};
+const mondayOf=d=>{const[y,m,dd]=d.split('-').map(Number);const x=new Date(y,m-1,dd,12);const w=(x.getDay()+6)%7;return addDays(d,-w)};
+const shortDay=d=>new Date(d+'T12:00').toLocaleDateString([],{month:'short',day:'numeric'});
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const safeImg=u=>typeof u==='string'&&(/^\/_blob\/[A-Za-z0-9_-]+$/.test(u)||okPhoto(u)||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u));
+
+/* ===== 2. DAILY REPORTS ===== */
+S.rep=S.rep||{};
+const REP_KINDS={parent:'From parent',bring:'Please bring',meal:'Meal',nap:'Nap',diaper:'Diaper',potty:'Potty',mood:'Mood',note:'Note',photo:'Photo'};
+const repItems=(kidId,day=todayKey())=>Object.values(S.rep[day]||{}).filter(i=>i&&i.kid===kidId&&!i.removed).sort((a,b)=>a.t-b.t);
+async function putRep(it){const d=dayKey(it.t);(S.rep[d]=S.rep[d]||{})[it.id]=it;cache();render();refreshRepSheet();
+ if(!db)return;const ref=db.doc('reports/'+d);
+ try{await ref.update({items:{[it.id]:it}})}catch(x){if(x&&x.code==='invalid_argument'){try{await ref.set({day:d,items:{...S.rep[d]}})}catch(y){fail(y)}}else fail(x)}}
+async function loadRep(d){if(!db||S.rep[d])return;try{const s=await db.doc('reports/'+d).get();S.rep[d]=s.exists?{...(s.data().items||{})}:{};render()}catch(e){}}
+function napLines(items){const out=[];let open=null;for(const i of items){if(i.kind!=='nap')continue;if(i.detail==='start')open=i.t;else if(i.detail==='end'&&open!=null){out.push({a:open,b:i.t});open=null}}return{naps:out,open}}
+function repSummary(kidId,day=todayKey()){const it=repItems(kidId,day);if(!it.length)return null;
+ const meals=it.filter(i=>i.kind==='meal').map(i=>i.label+' — '+i.detail);
+ const {naps,open}=napLines(it);const napTxt=naps.map(n=>tm(n.a)+'–'+tm(n.b)+' ('+dur(n.b-n.a)+')');if(open!=null)napTxt.push((day===todayKey()?'napping since ':'nap started ')+tm(open));
+ const dia=it.filter(i=>i.kind==='diaper'),pot=it.filter(i=>i.kind==='potty');
+ const cnt=(arr,v)=>arr.filter(i=>i.detail===v).length;
+ const diaTxt=dia.length?dia.length+' diaper change'+(dia.length>1?'s':'')+' ('+['Wet','BM','Dry'].map(v=>cnt(dia,v)?cnt(dia,v)+' '+v.toLowerCase():'').filter(Boolean).join(', ')+')':'';
+ const potTxt=pot.length?'Potty: '+cnt(pot,'Success')+' success'+(cnt(pot,'Try')?', '+cnt(pot,'Try')+' tries':''):'';
+ const moods=it.filter(i=>i.kind==='mood');const mood=moods.length?moods[moods.length-1].detail:'';
+ const notes=it.filter(i=>i.kind==='note').map(i=>i.detail);const photos=it.filter(i=>i.kind==='photo'&&safeImg(i.url));
+ const fromParent=it.filter(i=>i.kind==='parent');const pick=fromParent.map(i=>i.pickup).filter(Boolean).pop()||'';const bring=bringList(kidId,day);
+ const lines=[];if(fromParent.length)lines.push(['From parent',fromParent.map(i=>i.detail).filter(Boolean).join(' · ')||'—']);if(pick)lines.push(['Pick-up today',pick]);if(meals.length)lines.push(['Meals',meals.join(' · ')]);if(napTxt.length)lines.push(['Nap',napTxt.join(' · ')]);
+ if(diaTxt||potTxt)lines.push(['Diapers & potty',[diaTxt,potTxt].filter(Boolean).join(' · ')]);if(mood)lines.push(['Mood',mood]);
+ notes.forEach(n=>lines.push(['Note',n]));if(bring.length)lines.push(['Please bring',bring.join(', ')]);return{lines:lines.filter(l=>l[1]&&l[1]!=='—'),photos,count:it.length,bring,pick,fromParent}}
+function bringList(kidId,day=todayKey()){const on={};for(const i of repItems(kidId,day))if(i.kind==='bring')on[i.detail]=!i.off;return Object.keys(on).filter(x=>on[x])}
+function repText(k,day=todayKey()){const s=repSummary(k.id,day);if(!s)return '';
+ return k.first+"'s day at "+S.center+' — '+prettyDay(day)+'\n'+s.lines.map(([a,b])=>'• '+a+': '+b).join('\n')+(s.photos.length?'\n• '+s.photos.length+' photo'+(s.photos.length>1?'s':'')+' taken today':'')}
+function repBlock(k,day=todayKey(),opts={}){const s=repSummary(k.id,day);
+ if(!s)return `<p class="mute" style="margin:0">${opts.empty||'Nothing logged yet today.'}</p>`;
+ const lines=opts.parent?s.lines.filter(l=>l[0]!=='Please bring'&&l[0]!=='From parent'&&l[0]!=='Pick-up today'):s.lines;
+ return `<div class="rep">${opts.parent&&s.bring.length?`<div class="bring"><b>Please bring tomorrow</b><span>${esc(s.bring.join(', '))}</span></div>`:''}${lines.map(([a,b])=>`<div class="repl"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}
+ ${s.photos.length?`<div class="repph ${opts.parent?'big':''}">${s.photos.map(p=>opts.parent?`<button type="button" data-act="pview" data-v="${esc(p.id)}" data-k="${esc(k.id)}" aria-label="Open photo from ${esc(tm(p.t))}"><img src="${esc(p.url)}" alt=""></button>`:`<img src="${esc(p.url)}" alt="Photo from ${esc(tm(p.t))}">`).join('')}</div>`:''}</div>`}
+
+let repDay=todayKey(),repAll=false;
+V.reports=()=>{const today=repDay===todayKey();const here=S.kids.filter(k=>{const e=status(k,repDay);return e&&(e.type==='in'||e.type==='out')});
+ const shown=repAll||!today?S.kids:here.length?here:S.kids;
+ return `<div class="head"><h2>Daily reports</h2><div class="row"><input type="date" id="rd" value="${repDay}" style="max-width:190px" aria-label="Report day">${today?'<button class="btn-blue" data-act="glog">Quick log for a group</button>':''}</div></div>
+ <p class="mute" style="margin-top:-8px">${today?`Tap <b>Add</b> to log meals, naps, diapers, mood, notes or photos. Parents see the report when they check out.`:`Reports for ${esc(prettyDay(repDay))}.`}</p>
+ ${today&&here.length&&here.length<S.kids.length?`<label class="mute" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:15px"><input type="checkbox" id="repall" ${repAll?'checked':''} style="width:22px;min-height:22px"> Show children who aren't here today</label>`:''}
+ <div class="grid">${shown.map(k=>{const [c,l]=stLabel(status(k,repDay));return `<div class="cub repc"><div class="who">${av(k)}<div><b>${esc(full(k))}</b><span class="st ${c}">${today?esc(l):''}</span></div></div>
+ ${repBlock(k,repDay)}<div class="row">${today?`<button class="btn-blue" data-act="rep" data-id="${k.id}">Add</button>`:''}<button data-act="repcopy" data-id="${k.id}" ${repSummary(k.id,repDay)?'':'disabled'}>Copy for text</button></div></div>`}).join('')||emptyKids()}</div>`};
+
+let R=null;
+const BRING=['Diapers','Wipes','Extra clothes','Formula','Diaper cream','Bottles','Blanket','Sunscreen'];
+function refreshRepSheet(){if(R&&$('#modal .sheet [data-act=rmeal]'))repSheet()}
+function repSheet(){const k=kid(R.kid);if(!k)return;const items=repItems(k.id);
+ const chip=(act,v,label,on)=>`<button type="button" data-act="${act}" data-v="${esc(v)}" class="${on?'on':''}">${esc(label)}</button>`;
+ modal(`<div class="who">${av(k)}<div><h3>${esc(k.first)}'s day</h3><span class="mute">${esc(prettyDay(todayKey()))}</span></div></div>
+ <div class="rgrp"><b>Meal</b><div class="chips">${['Breakfast','Lunch','Snack','Bottle'].map(m=>chip('rmeal',m,m,R.meal===m)).join('')}</div>
+ ${R.meal?`<div class="chips" style="margin-top:8px"><span class="mute" style="align-self:center">${esc(R.meal)}: how much?</span>${['All','Most','Some','None'].map(a=>chip('ramt',a,a)).join('')}</div>`:''}</div>
+ <div class="rgrp"><b>Nap</b><div class="chips">${chip('rlog','nap|start','Nap started')}${chip('rlog','nap|end','Nap ended')}</div></div>
+ <div class="rgrp"><b>Diaper / potty</b><div class="chips">${chip('rlog','diaper|Wet','Wet')}${chip('rlog','diaper|BM','BM')}${chip('rlog','diaper|Dry','Dry')}${chip('rlog','potty|Success','Potty success')}${chip('rlog','potty|Try','Potty try')}</div></div>
+ <div class="rgrp"><b>Please bring tomorrow</b><span class="mute" style="font-size:14px">Parents see this when they check out.</span><div class="chips">${BRING.map(x=>chip('rbring',x,x,bringList(k.id).includes(x))).join('')}</div></div>
+ <div class="rgrp"><b>Mood</b><div class="chips">${['Happy','Calm','Tired','Fussy','Sad'].map(m=>chip('rlog','mood|'+m,m)).join('')}</div></div>
+ <div class="rgrp"><b>Note</b><div class="row"><input id="rnote" placeholder="Played outside, painted a rainbow…" style="flex:3"><button type="button" data-act="rnote" style="flex:1">Add note</button></div></div>
+ <div class="rgrp"><b>Photo</b><div class="row"><label class="filebtn" style="background:var(--blue);color:#fff;border-color:var(--blue)">Take photo<input type="file" accept="image/*" capture="environment" id="rcam"></label><label class="filebtn">Choose photo<input type="file" accept="image/*" id="rpick"></label></div></div>
+ <div class="rgrp"><b>Today so far</b>${items.length?`<ul class="tline">${items.map(i=>`<li><span class="tm">${tm(i.t)}</span><span>${esc(i.kind==='meal'?i.label+' — '+i.detail:i.kind==='nap'?(i.detail==='start'?'Nap started':'Nap ended'):i.kind==='photo'?'Photo':i.kind==='note'?i.detail:i.kind==='parent'?'From parent: '+(i.detail||'')+(i.pickup?' · pick-up: '+i.pickup:''):i.kind==='bring'?(i.off?'Removed from bring list: ':'Please bring: ')+i.detail:(i.label||REP_KINDS[i.kind])+(i.kind==='mood'?': ':' — ')+i.detail)}</span>${i.kind==='photo'&&safeImg(i.url)?`<img src="${esc(i.url)}" alt="">`:''}<button type="button" class="btn-red" data-act="rdel" data-v="${esc(i.id)}" aria-label="Remove">✕</button></li>`).join('')}</ul>`:'<p class="mute" style="margin:0">Nothing yet. Tap a button above.</p>'}</div>
+ <div class="row"><button class="btn-blue" data-act="close">Done</button></div>`);
+ const ph=async ev=>{const f=ev.target.files[0];if(!f)return;toast('Saving photo…');try{await addRepPhoto(k,f)}catch(e){toast("Couldn't save that photo")}};
+ $('#rcam').onchange=ph;$('#rpick').onchange=ph;}
+function shrinkTo(f,max,q){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?ok({blob:b,url:c.toDataURL('image/jpeg',q)}):no(),'image/jpeg',q)};img.onerror=no;img.src=URL.createObjectURL(f)})}
+async function addRepPhoto(k,f){const r=await shrinkTo(f,1000,.8);let url='';
+ if(assets){try{const u=await assets.upload(new File([r.blob],'report.jpg',{type:'image/jpeg'}));url=u.url||('/_blob/'+u.id)}catch(e){}}
+ if(!url){const s=await shrinkTo(f,480,.7);url=s.url}
+ await putRep({id:newId('r'),kid:k.id,kind:'photo',url,t:Date.now(),by:'Staff'});toast('Photo added to '+k.first+"'s report")}
+function repLog(kidIds,kind,detail,label){const t=Date.now();kidIds.forEach((id,n)=>putRep({id:newId('r')+n,kid:id,kind,detail,label:label||REP_KINDS[kind],t,by:'Staff'}))}
+
+/* quick log for a group */
+let G=null;
+function groupSheet(){const here=S.kids.filter(k=>{const e=status(k);return e&&e.type==='in'});
+ if(!G.picked)G.picked=new Set((here.length?here:S.kids).map(k=>k.id));
+ const acts=[['meal|Breakfast','Breakfast'],['meal|Lunch','Lunch'],['meal|Snack','Snack'],['nap|start','Nap started'],['nap|end','Nap ended'],['diaper|Wet','Diaper check: wet'],['diaper|Dry','Diaper check: dry']];
+ modal(`<h3>Quick log for a group</h3><p class="mute" style="margin:0">Pick what happened, then who it happened to.</p>
+ <div class="chips">${acts.map(([v,l])=>`<button type="button" data-act="gact" data-v="${v}" class="${G.act===v?'on':''}">${esc(l)}</button>`).join('')}</div>
+ ${G.act&&G.act.startsWith('meal')?`<div class="chips"><span class="mute" style="align-self:center">How much?</span>${['All','Most','Some','None'].map(a=>`<button type="button" data-act="gamt" data-v="${a}" class="${G.amt===a?'on':''}">${a}</button>`).join('')}</div>`:''}
+ <div class="gkids">${S.kids.map(k=>`<label><input type="checkbox" data-gk="${k.id}" ${G.picked.has(k.id)?'checked':''}>${av(k)}<span>${esc(k.first)}</span></label>`).join('')}</div>
+ ${G.err?`<div class="msg">${esc(G.err)}</div>`:''}
+ <div class="row"><button data-act="close">Cancel</button><button class="btn-go" data-act="gsave">Save for ${G.picked.size} child${G.picked.size===1?'':'ren'}</button></div>`)}
+
+/* ===== 3. BILLING ===== */
+S.pay=S.pay||[];
+const RATE_LABEL={hourly:'per hour',daily:'per day attended',weekly:'per week attended'};
+const famKey=k=>{const p=list(k.parents).map(x=>x.toLowerCase()).sort().join('|');return p||'kid:'+k.id};
+const closeAt=d=>{const[y,m,dd]=d.split('-').map(Number),[hh,mm]=(S.closeTime||'18:00').split(':').map(Number);return new Date(y,m-1,dd,hh,mm).getTime()};
+function kidDay(id,d){const ev=S.log.filter(e=>e.kid===id&&dayKey(e.t)===d&&e.type!=='absent').sort((a,b)=>a.t-b.t);let ms=0,open=null,late=0,lateN=0;
+ for(const e of ev){if(e.type==='in'){if(open==null)open=e.t}else if(e.type==='out'){if(open!=null){ms+=e.t-open;open=null}const ca=closeAt(d);const lm=Math.floor((e.t-ca)/60000);if(lm>0){late+=lm;lateN++}}}
+ return{ms,attended:ev.some(e=>e.type==='in'),late,lateN}}
+function charges(k,from,to){const days=daysBetween(from,to);let ms=0,att=0,late=0,lateN=0,lateFee=0;const weeks=new Set();
+ const unit=Math.max(1,+S.lateMin||1),amt=+S.lateAmt||0;
+ for(const d of days){const x=kidDay(k.id,d);ms+=x.ms;if(x.attended){att++;weeks.add(mondayOf(d))}late+=x.late;lateN+=x.lateN;if(x.late)lateFee+=Math.ceil(x.late/unit)*amt}
+ const rate=+k.rate||0,hours=Math.round(ms/36e3)/100;
+ if(isCcap(k)){const fullMonth=from.endsWith('-01')&&to===monthRange(monthOf(from)).to;const care=fullMonth?+k.copay||0:0;
+  return{hours,att,weeks:weeks.size,care:Math.round(care*100)/100,late,lateN,lateFee:Math.round(lateFee*100)/100,qty:fullMonth?'CCAP co-pay':'co-pay billed monthly',rate:+k.copay||0,ccap:true}}
+ const care=k.rateType==='hourly'?hours*rate:k.rateType==='daily'?att*rate:k.rateType==='weekly'?weeks.size*rate:0;
+ const qty=k.rateType==='hourly'?hours.toFixed(2)+' h':k.rateType==='daily'?att+' day'+(att===1?'':'s'):k.rateType==='weekly'?weeks.size+' week'+(weeks.size===1?'':'s'):'';
+ return{hours,att,weeks:weeks.size,care:Math.round(care*100)/100,late,lateN,lateFee:Math.round(lateFee*100)/100,qty,rate}}
+let BP={p:'thisweek'};
+function period(){const t=todayKey();if(BP.p==='custom')return{from:BP.from||t,to:BP.to||t,name:shortDay(BP.from||t)+' – '+shortDay(BP.to||t)};
+ const mon=mondayOf(t);if(BP.p==='thisweek')return{from:mon,to:addDays(mon,6),name:'Week of '+shortDay(mon)};
+ if(BP.p==='lastweek'){const m=addDays(mon,-7);return{from:m,to:addDays(m,6),name:'Week of '+shortDay(m)}}
+ const[y,m]=t.split('-').map(Number);const mo=BP.p==='lastmonth'?new Date(y,m-2,1,12):new Date(y,m-1,1,12);
+ const from=dayKey(mo.getTime()),to=dayKey(new Date(mo.getFullYear(),mo.getMonth()+1,0,12).getTime());
+ return{from,to,name:mo.toLocaleDateString([],{month:'long',year:'numeric'})}}
+function families(){const F={};for(const k of S.kids){const key=famKey(k);(F[key]=F[key]||{key,name:k.parents||full(k),kids:[]}).kids.push(k)}return Object.values(F).sort((a,b)=>a.name.localeCompare(b.name))}
+function famBill(f,P){const rows=f.kids.map(k=>({k,...charges(k,P.from,P.to)}));const care=rows.reduce((s,r)=>s+r.care,0),late=rows.reduce((s,r)=>s+r.lateFee,0);
+ const pays=S.pay.filter(p=>!p.removed&&p.fam===f.key&&p.date>=P.from&&p.date<=P.to).sort((a,b)=>a.date.localeCompare(b.date));const paid=pays.reduce((s,p)=>s+(+p.amount||0),0);
+ return{rows,care,late,total:Math.round((care+late)*100)/100,paid:Math.round(paid*100)/100,due:Math.round((care+late-paid)*100)/100,pays}}
+const triedDays=new Set();async function loadRange(from,to){if(!db)return;const need=daysBetween(from,to).filter(d=>dayIndex.includes(d)&&!daysLive[d]&&!daysOld[d]&&!triedDays.has(d));need.forEach(d=>triedDays.add(d));for(const d of need)await loadDay(d)}
+V.billing=()=>{const P=period();loadRange(P.from,P.to);const fams=families();const bills=fams.map(f=>({f,b:famBill(f,P)}));
+ const T=bills.reduce((s,x)=>({t:s.t+x.b.total,p:s.p+x.b.paid,d:s.d+x.b.due}),{t:0,p:0,d:0});const noRate=S.kids.filter(k=>!isCcap(k)&&(!k.rateType||!(+k.rate)));
+ const pc=(v,l)=>`<button type="button" data-act="bper" data-v="${v}" class="${BP.p===v?'on':''}">${l}</button>`;
+ return `<div class="head"><h2>Billing</h2><div class="row"><button data-act="bxls">Download for Excel</button></div></div>
+ <div class="chips" style="margin-bottom:10px">${pc('thisweek','This week')}${pc('lastweek','Last week')}${pc('thismonth','This month')}${pc('lastmonth','Last month')}${pc('custom','Pick dates')}</div>
+ ${BP.p==='custom'?`<div class="row" style="max-width:460px;margin-bottom:10px"><label style="flex:1">From<input type="date" id="bfrom" value="${esc(P.from)}"></label><label style="flex:1">To<input type="date" id="bto" value="${esc(P.to)}"></label></div>`:''}
+ <div class="btot"><div><span>Billed</span><b>${money(T.t)}</b></div><div><span>Paid</span><b>${money(T.p)}</b></div><div><span>Still owed</span><b class="${T.d>0.004?'owe':''}">${money(T.d)}</b></div><div><span>Period</span><b style="font-size:18px">${esc(P.name)}</b></div></div>
+ <p class="mute" style="margin:8px 0 16px">Late pick-up: ${money(S.lateAmt||0)} for every ${esc(S.lateMin||1)} minute${(+S.lateMin||1)===1?'':'s'} after ${esc(closeLabel())}. Change it in Settings.</p>
+ ${noRate.length?`<div class="banner"><span>${noRate.length} child${noRate.length===1?' has':'ren have'} no rate yet: ${esc(noRate.map(k=>k.first).join(', '))}</span><button class="btn-blue" data-act="edit" data-id="${noRate[0].id}">Set ${esc(noRate[0].first)}'s rate</button></div>`:''}
+ <div class="fams">${bills.map(({f,b})=>`<div class="panel"><div class="head" style="margin:0"><h3>${esc(f.name)}</h3><b class="${b.due>0.004?'owe':'paid'}" style="font-size:20px">${b.due>0.004?money(b.due)+' owed':b.total>0?'Paid in full':'Nothing billed'}</b></div>
+ <table class="stack"><thead><tr><th>Child</th><th>Rate</th><th>Attended</th><th>Care</th><th>Late pick-ups</th><th>Total</th></tr></thead><tbody>${b.rows.map(r=>`<tr><td><b>${esc(full(r.k))}</b></td><td>${r.ccap?'CCAP · co-pay '+money(r.k.copay||0)+'/month':r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType]:'<span class="mute">No rate</span>'}</td><td>${r.att} day${r.att===1?'':'s'} · ${r.hours.toFixed(2)} h</td><td>${money(r.care)}${r.qty?`<br><span class="mute" style="font-size:13px">${esc(r.qty)}</span>`:''}</td><td>${r.lateN?`${r.lateN}× · ${r.late} min · ${money(r.lateFee)}`:'—'}</td><td><b>${money(r.care+r.lateFee)}</b></td></tr>`).join('')}</tbody></table>
+ ${b.pays.length?`<div class="pays">${b.pays.map(p=>`<span>Paid ${money(p.amount)} on ${esc(shortDay(p.date))}${p.method?' · '+esc(p.method):''}${p.note?' · '+esc(p.note):''} <button class="btn-red" data-act="paydel" data-v="${esc(p.id)}" aria-label="Remove payment" style="min-height:32px;padding:0 10px">✕</button></span>`).join('')}</div>`:''}
+ <div class="row"><span style="flex:2;align-self:center">Billed <b>${money(b.total)}</b> · Paid <b>${money(b.paid)}</b></span><button data-act="payadd" data-v="${esc(f.key)}">Record payment</button><button class="btn-blue" data-act="binv" data-v="${esc(f.key)}">Invoice (PDF)</button></div></div>`).join('')||emptyKids()}</div>`};
+const closeLabel=()=>{const[hh,mm]=(S.closeTime||'18:00').split(':').map(Number);return new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+function paySheet(key){const f=families().find(x=>x.key===key);if(!f)return;
+ modal(`<h3>Record a payment</h3><p class="mute" style="margin:0">${esc(f.name)}</p><form id="pf" class="form">
+ <label>Amount ($)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+ <label>Date<input name="date" type="date" value="${todayKey()}" required></label>
+ <label>How they paid<select name="method"><option>Cash</option><option>Check</option><option>Card</option><option>Zelle</option><option>Venmo</option><option>Other</option></select></label>
+ <label>Note (optional)<input name="note" placeholder="Check #1042"></label>
+ <div class="row wide"><button type="button" data-act="close">Cancel</button><button class="btn-go" type="submit">Save payment</button></div></form>`);
+ $('#pf').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));putPay({id:newId('p'),fam:key,famName:f.name,amount:Math.round(+d.amount*100)/100,date:d.date,method:d.method,note:d.note.trim(),t:Date.now()});modal('');toast('Payment saved')}}
+async function putPay(p){const i=S.pay.findIndex(x=>x.id===p.id);if(i>=0)S.pay[i]=p;else S.pay.push(p);cache();render();
+ if(!db)return;try{await db.doc('payments/'+p.id).set(p)}catch(e){fail(e)}}
+function billCsv(P){const rows=[['Period','Family','Child','Rate / co-pay','Rate type','Days attended','Hours','Care charge','Late pick-ups','Late minutes','Late fees','Child total']];
+ const pr=[['Family','Payment date','Amount','Method','Note']];
+ for(const f of families()){const b=famBill(f,P);for(const r of b.rows)rows.push([P.name,f.name,full(r.k),r.rate||'',r.ccap?'CCAP co-pay':r.k.rateType||'',r.att,r.hours.toFixed(2),r.care.toFixed(2),r.lateN,r.late,r.lateFee.toFixed(2),(r.care+r.lateFee).toFixed(2)]);
+  rows.push([P.name,f.name,'FAMILY TOTAL','','','','',b.care.toFixed(2),'','',b.late.toFixed(2),b.total.toFixed(2)]);rows.push([P.name,f.name,'PAID','','','','','','','','',b.paid.toFixed(2)]);rows.push([P.name,f.name,'STILL OWED','','','','','','','','',b.due.toFixed(2)]);
+  for(const p of b.pays)pr.push([f.name,p.date,(+p.amount).toFixed(2),p.method||'',p.note||''])}
+ return '\ufeff'+rows.concat([[]],pr).map(r=>r.map(csvCell).join(',')).join('\r\n')}
+async function invoicePdf(key,P){const f=families().find(x=>x.key===key);const b=famBill(f,P);
+ await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'});
+ doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(S.center,48,60);doc.setFontSize(13);doc.text('INVOICE',564,60,{align:'right'});
+ doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text('Bill to: '+f.name,48,92);doc.text('Period: '+P.name+'  ('+shortDay(P.from)+' – '+shortDay(P.to)+')',48,110);doc.text('Date: '+prettyDay(todayKey()),564,92,{align:'right'});
+ let y=146;const X=[48,200,330,430,564];doc.setFillColor(235,241,255);doc.rect(40,y-16,532,24,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);
+ ['Child','Attended','Rate','Late fees','Amount'].forEach((t,i)=>doc.text(t,X[i],y,i===4?{align:'right'}:undefined));y+=26;doc.setFont('helvetica','normal');doc.setFontSize(11);
+ for(const r of b.rows){doc.text(full(r.k),X[0],y);doc.text(r.ccap?r.att+' day'+(r.att===1?'':'s'):r.qty||(r.att+' days'),X[1],y);doc.text(r.ccap?'CCAP co-pay':r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType].replace(' attended',''):'—',X[2],y);
+  doc.text(r.lateN?money(r.lateFee)+' ('+r.lateN+'x, '+r.late+' min)':'—',X[3],y);doc.text(money(r.care+r.lateFee),X[4],y,{align:'right'});doc.setDrawColor(220);doc.line(40,y+8,572,y+8);y+=26}
+ y+=6;const line=(l,v,bold)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.text(l,430,y);doc.text(v,564,y,{align:'right'});y+=20};
+ line('Total charges',money(b.total));for(const p of b.pays)line('Payment '+shortDay(p.date)+(p.method?' ('+p.method+')':''),'-'+money(p.amount));line('Amount due',money(b.due),1);
+ doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(110);doc.text('Late pick-up policy: '+money(S.lateAmt||0)+' for every '+(S.lateMin||1)+' minute(s) after '+closeLabel()+'.',48,y+24);doc.text('Thank you!',48,y+40);
+ return doc.output('blob')}
+
+/* ===== CCAP (state child care assistance) ===== */
+const isCcap=k=>k.payer==='ccap';
+const monthOf=d=>d.slice(0,7);
+const monthRange=m=>{const[y,mo]=m.split('-').map(Number);return{from:m+'-01',to:dayKey(new Date(y,mo,0,12).getTime()),name:new Date(y,mo-1,1,12).toLocaleDateString([],{month:'long',year:'numeric'})}};
+const isWeekday=d=>{const[y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-1,dd,12).getDay();return w>0&&w<6};
+let CP={m:monthOf(todayKey())};
+function ccapMonth(k,m){const R0=monthRange(m),days=daysBetween(R0.from,R0.to);const att=[],abs=[];let ms=0;
+ for(const d of days){const x=kidDay(k.id,d);ms+=x.ms;if(x.attended)att.push(d);else if(S.log.some(e=>e.kid===k.id&&e.type==='absent'&&dayKey(e.t)===d))abs.push(d)}
+ const last=R0.to<todayKey()?R0.to:todayKey();const st=k.enr&&/^\d{4}-\d{2}-\d{2}$/.test(k.enr.start||'')&&k.enr.start>R0.from?k.enr.start:R0.from;const wk=last>=st?daysBetween(st,last).filter(isWeekday).length:0;const notYet=st>last;
+ const approved=Math.max(1,Math.min(5,+k.ccapDays||5));const expected=Math.round(wk*approved/5);
+ const pct=expected?Math.round(att.length/expected*100):null;
+ const est=Math.max(0,Math.round((att.length*(+k.ccapRate||0)-(+k.copay||0))*100)/100);
+ const checks=S.pay.filter(p=>!p.removed&&p.payer==='state'&&p.kid===k.id&&p.month===m);const got=checks.reduce((s,p)=>s+(+p.amount||0),0);
+ return{att,abs,hours:Math.round(ms/36e3)/100,expected,pct,est,notYet,checks,got:Math.round(got*100)/100,complete:R0.to<todayKey()}}
+V.ccap=()=>{const kids=S.kids.filter(isCcap);const R0=monthRange(CP.m);loadRange(R0.from,R0.to);
+ const opts=[0,1,2,3,4,5].map(i=>{const[y,m]=monthOf(todayKey()).split('-').map(Number);const d=new Date(y,m-1-i,1,12);const v=d.getFullYear()+'-'+pad2(d.getMonth()+1);return `<option value="${v}" ${v===CP.m?'selected':''}>${d.toLocaleDateString([],{month:'long',year:'numeric'})}</option>`}).join('');
+ return `<div class="head"><h2>CCAP (state assistance)</h2><div class="row"><select id="cpm" style="max-width:220px" aria-label="Month">${opts}</select>${kids.length?'<button data-act="cxls">Download for Excel</button>':''}</div></div>
+ <p class="mute" style="margin-top:-8px">Use these numbers to fill in each child's monthly Child Care Certificate. Parents still sign the state's certificate themselves. Keep attendance records for 5 years.</p>
+ ${!kids.length?`<div class="empty"><h3>No CCAP children yet</h3><p class="mute">Open a child's file → <b>Edit info</b> → set <b>Who pays</b> to <b>CCAP</b>, with the state's daily rate and the parent's co-pay from their approval letter.</p></div>`:
+ `<div class="fams">${kids.map(k=>{const c=ccapMonth(k,CP.m);const low=c.pct!=null&&c.pct<70;return `<div class="panel"><div class="head" style="margin:0"><div class="who">${av(k)}<div><h3>${esc(full(k))}</h3><span class="mute">${k.caseNo?'Case '+esc(k.caseNo)+' · ':''}${esc(+k.ccapDays||5)} days/week approved</span></div></div><span class="xb ${low?'expired':'ok'}" style="font-size:15px">${c.notYet?'Starts '+esc(shortDay(k.enr.start)):c.pct==null?'No school days yet':c.pct+'% attendance'}</span></div>
+ <div class="btot"><div><span>Days attended</span><b>${c.att.length}</b></div><div><span>Expected so far</span><b>${c.expected}</b></div><div><span>Hours</span><b>${c.hours.toFixed(1)}</b></div><div><span>Absent days</span><b>${c.abs.length}</b></div></div>
+ <div><b style="font-size:14px;color:var(--mute)">Dates attended</b><div class="dchips">${c.att.map(d=>`<span>${esc(shortDay(d))}</span>`).join('')||'<span class="mute" style="background:none">None yet</span>'}</div></div>
+ ${low?`<p class="msg" style="margin:0">Below 70% of approved days. List every day the child actually attended on the certificate; never leave a child off it.</p>`:''}
+ <div class="row" style="align-items:center"><span style="flex:3">${!(+k.ccapRate)?`<b class="owe">Add the state daily rate</b> (from the approval letter) in <b>Edit info</b> to see the estimated state payment. `:''}State daily rate <b>${money(k.ccapRate||0)}</b> × ${c.att.length} days − co-pay <b>${money(k.copay||0)}</b> = estimated state payment <b>${money(c.est)}</b>${c.checks.length?` · checks received <b class="${c.got+0.004>=c.est?'paid':'owe'}">${money(c.got)}</b>`:''}</span>
+ <button data-act="stchk" data-id="${k.id}">Record state check</button><button class="btn-blue" data-act="cpdf" data-id="${k.id}">Monthly summary (PDF)</button></div>
+ ${c.checks.length?`<div class="pays">${c.checks.map(p=>`<span>State check ${money(p.amount)} on ${esc(shortDay(p.date))}${p.note?' · '+esc(p.note):''} <button class="btn-red" data-act="paydel" data-v="${esc(p.id)}" aria-label="Remove check" style="min-height:32px;padding:0 10px">✕</button></span>`).join('')}</div>`:''}</div>`}).join('')}</div>`}`};
+function stateCheckSheet(kidId){const k=kid(kidId);const R0=monthRange(CP.m);
+ modal(`<h3>Record a state check</h3><p class="mute" style="margin:0">${esc(full(k))} · for ${esc(R0.name)}</p><form id="sc" class="form">
+ <label>Amount ($)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Date received<input name="date" type="date" value="${todayKey()}" required></label>
+ <label class="wide">Note (optional)<input name="note" placeholder="Check #, or paid with other children"></label>
+ <div class="row wide"><button type="button" data-act="close">Cancel</button><button class="btn-go" type="submit">Save check</button></div></form>`);
+ $('#sc').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));putPay({id:newId('p'),payer:'state',kid:k.id,fam:'state:'+k.id,famName:full(k),month:CP.m,amount:Math.round(+d.amount*100)/100,date:d.date,method:'State check (CCAP)',note:d.note.trim(),t:Date.now()});modal('');toast('State check saved')}}
+async function ccapPdf(k,m){const R0=monthRange(m),c=ccapMonth(k,m);
+ await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'});
+ doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(S.center,40,46);doc.setFontSize(12);doc.text('CCAP monthly attendance summary · '+R0.name,40,66);
+ doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Child: '+full(k)+(k.caseNo?'    Case/certificate #: '+k.caseNo:'')+'    Approved: '+(+k.ccapDays||5)+' days/week',40,86);
+ doc.text('Days attended: '+c.att.length+'    Absent: '+c.abs.length+'    Hours: '+c.hours.toFixed(2)+(c.pct!=null?'    Attendance: '+c.pct+'% of '+c.expected+' expected days':''),40,102);
+ let y=128;const X=[40,170,250,330,410];doc.setFillColor(235,241,255);doc.rect(36,y-13,540,20,'F');doc.setFont('helvetica','bold');['Date','Time in','Time out','Hours','Parent signed'].forEach((t,i)=>doc.text(t,X[i],y));y+=20;doc.setFont('helvetica','normal');
+ for(const d of daysBetween(R0.from,R0.to)){const vs=visits(d).filter(v=>v.in&&(v.in.kid===k.id)||v.out&&v.out.kid===k.id);const absent=S.log.some(e=>e.kid===k.id&&e.type==='absent'&&dayKey(e.t)===d);
+  if(!vs.length&&!absent)continue;if(y>740){doc.addPage();y=50}
+  const label=new Date(d+'T12:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+  if(!vs.length){doc.setTextColor(120);doc.text(label,X[0],y);doc.text('Absent',X[1],y);doc.setTextColor(0);y+=16;continue}
+  for(const v of vs){doc.text(label,X[0],y);doc.text(v.in?tm(v.in.t):'—',X[1],y);doc.text(v.out?tm(v.out.t):'not signed out',X[2],y);doc.text(v.in&&v.out?dur(v.out.t-v.in.t):'—',X[3],y);doc.text(v.in&&v.in.sig&&v.out&&v.out.sig?'In and out':v.in&&v.in.sig?'In only':v.out&&v.out.sig?'Out only':'—',X[4],y);y+=16}}
+ y+=20;if(y>700){doc.addPage();y=60}doc.setFontSize(9);doc.setTextColor(90);doc.text(doc.splitTextToSize('Taken from the daily sign-in/sign-out sheets signed by the parent at each drop-off and pick-up. Use it to complete the Child Care Certificate; it does not replace the state certificate.',530),40,y);
+ doc.setTextColor(0);doc.setFontSize(10);y+=40;doc.text('Parent signature: ______________________________   Date: __________',40,y);y+=28;doc.text('Provider signature: ____________________________   Date: __________',40,y);
+ return doc.output('blob')}
+function ccapCsv(m){const R0=monthRange(m);const rows=[['Month','Child','Case #','Approved days/week','Days attended','Expected days','Attendance %','Absent days','Hours','State daily rate','Co-pay','Estimated state payment','State checks received','Dates attended']];
+ for(const k of S.kids.filter(isCcap)){const c=ccapMonth(k,m);rows.push([R0.name,full(k),k.caseNo||'',+k.ccapDays||5,c.att.length,c.expected,c.pct??'',c.abs.length,c.hours.toFixed(2),(+k.ccapRate||0).toFixed(2),(+k.copay||0).toFixed(2),c.est.toFixed(2),c.got.toFixed(2),c.att.join(' ')])}
+ return '\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+
+/* ===== ENROLLMENT IMPORT ===== */
+const ENROLL_BASE=/github\.io$/.test(location.hostname)?new URL('enroll.html',location.href).href:'https://7stevecarrasco.github.io/daycare-checkin/enroll.html';
+const enrollLink=()=>ENROLL_BASE+'?c='+encodeURIComponent(S.center||'')+(S.enrollEmail?'&e='+encodeURIComponent(S.enrollEmail):'');
+function parseEnroll(text){const m=String(text).match(/ENROLLDATA\[([\s\S]*?)\]ENROLLDATA/);if(!m)return null;
+ try{const b=m[1].replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');const bin=atob(b+'==='.slice((b.length+3)%4));const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,ch=>ch.charCodeAt(0))));return j&&j.v===1&&j.child&&typeof j.child.first==='string'?j:null}catch(e){return null}}
+const str=(v,n=300)=>typeof v==='string'?v.slice(0,n).trim():'';
+function kidFromEnroll(j){const c=j.child||{},p1=j.p1||{},p2=j.p2||{},h=j.health||{},cc=j.ccap||{};
+ const notes=[h.allergies&&'Allergies: '+str(h.allergies),h.meds&&'Medications: '+str(h.meds),h.conditions&&'Medical: '+str(h.conditions),h.diet&&'Diet: '+str(h.diet)].filter(Boolean).join(' · ');
+ return{id:'k'+Date.now().toString(36),first:str(c.first,60),last:str(c.last,60),room:'',dob:/^\d{4}-\d{2}-\d{2}$/.test(c.dob||'')?c.dob:'',parents:[str(p1.name,80),str(p2.name,80)].filter(Boolean).join(', '),phone:str(p1.phone,40),
+  pickups:str(j.pickups,300),notes,photo:okPhoto(j.photo)?j.photo:'',docs:[],order:Date.now(),payer:cc.yes?'ccap':'family',caseNo:str(cc.case,40),copay:+cc.copay||'',
+  enr:{address:str(c.address),start:str(c.start,20),days:Array.isArray(c.days)?c.days.map(x=>str(x,3)).join(' '):'',hours:str(c.hours,60),p1:{name:str(p1.name,80),phone:str(p1.phone,40),email:str(p1.email,120),work:str(p1.work,120)},p2:{name:str(p2.name,80),phone:str(p2.phone,40),email:str(p2.email,120),work:str(p2.work,120)},
+   em:(Array.isArray(j.em)?j.em:[]).slice(0,3).map(e=>({name:str(e&&e.name,80),rel:str(e&&e.rel,40),phone:str(e&&e.phone,40)})).filter(e=>e.name),doctor:str(j.doc&&j.doc.name,80),doctorPhone:str(j.doc&&j.doc.phone,40),
+   perm:Object.fromEntries(['med','photo','trips','sun'].map(x=>[x,!!(j.perm&&j.perm[x])])),signedBy:str(j.sign&&j.sign.name,80),signedOn:str(j.sign&&j.sign.date,20)}}}
+function enrollRows(k){const e=k.enr;if(!e)return [];const yn=b=>b?'Yes':'No';
+ return [['Address',e.address],['Starts',e.start],['Schedule',[e.days,e.hours].filter(Boolean).join(' · ')],['Parent 1',[e.p1.name,e.p1.phone,e.p1.email,e.p1.work&&'Work: '+e.p1.work].filter(Boolean).join(' · ')],['Parent 2',[e.p2.name,e.p2.phone,e.p2.email,e.p2.work&&'Work: '+e.p2.work].filter(Boolean).join(' · ')],
+  ['Emergency contacts',e.em.map(x=>x.name+(x.rel?' ('+x.rel+')':'')+' '+x.phone).join(' · ')],['Doctor',[e.doctor,e.doctorPhone].filter(Boolean).join(' · ')],
+  ['Permissions','Emergency treatment: '+yn(e.perm.med)+' · Photos: '+yn(e.perm.photo)+' · Walks/trips: '+yn(e.perm.trips)+' · Sunscreen: '+yn(e.perm.sun)],['Form signed',[e.signedBy,e.signedOn].filter(Boolean).join(' · ')]].filter(r=>r[1])}
+async function addEnrolled(q){const j=q.enroll;let k=S.kids.find(x=>norm(full(x))===norm(str(j.child.first)+' '+str(j.child.last)));const isNew=!k;
+ q.busy=true;refreshQ();
+ if(isNew){k=kidFromEnroll(j);S.kids.push(k)}else{const n=kidFromEnroll(j);k.enr=n.enr;if(!k.photo&&n.photo)k.photo=n.photo}
+ let url='',assetId='';if(assets){try{const r=await assets.upload(q.file);url=r.url||('/_blob/'+r.id);assetId=r.id}catch(e){}}
+ k.docs.push({id:newId('d'),name:'Enrollment form (signed '+(str(j.sign&&j.sign.date,20)||todayKey())+').pdf',url,assetId,added:todayKey()});
+ await putKid(k);q.done=true;q.busy=false;q.kid=k.id;save(isNew?k.first+' added to your class':k.first+"'s enrollment form filed");refreshQ()}
+function enrollPanel(){return `<div class="panel" style="margin-bottom:18px"><div class="head" style="margin:0"><h3>Enrollment form for new families</h3><label class="filebtn" style="flex:none;padding:0 16px">Add from a filled-in form<input type="file" accept="application/pdf,.pdf" id="enin"></label></div>
+ <p class="mute" style="margin:0">Text or email this link to a new family. They fill it out and sign on their phone, then send you the PDF. Open it here with <b>Add from a filled-in form</b> and the child is added with everything filled in.</p>
+ <div class="row"><input readonly value="${esc(enrollLink())}" aria-label="Enrollment form link" style="flex:4;font-size:14px"><button data-act="encopy" style="flex:1">Copy link</button><a class="filebtn" href="${esc(enrollLink())}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;color:inherit">Open form</a></div>
+ ${S.enrollEmail?'':'<p class="mute" style="margin:0;font-size:14px">Tip: add your email in <b>Settings</b> so the form can address it to you.</p>'}</div>`}
+
+/* ===== 5. PAPERWORK EXPIRY ===== */
+const PAPER_KINDS=['Immunization record','Physical exam','Enrollment form','Emergency contacts','Medication permission','Other'];
+const daysLeft=exp=>{const[y,m,d]=exp.split('-').map(Number);const[ty,tmo,td]=todayKey().split('-').map(Number);return Math.round((new Date(y,m-1,d,12)-new Date(ty,tmo-1,td,12))/864e5)};
+const expState=d=>{if(!d||!d.exp||!/^\d{4}-\d{2}-\d{2}$/.test(d.exp))return null;const n=daysLeft(d.exp);return n<0?'expired':n<=(+S.warnDays||30)?'soon':'ok'};
+function papers(){const out=[];for(const k of S.kids)for(const d of k.docs||[]){const s=expState(d);if(s)out.push({k,d,s,n:daysLeft(d.exp)})}return out.sort((a,b)=>a.n-b.n)}
+const kidPaperState=k=>{let w=null;for(const d of k.docs||[]){const s=expState(d);if(s==='expired')return 'expired';if(s==='soon')w='soon'}return w};
+const expBadge=(d)=>{const s=expState(d);if(!s)return '';const n=daysLeft(d.exp);return `<span class="xb ${s}">${s==='expired'?'Expired '+(-n)+' day'+(n===-1?'':'s')+' ago':s==='soon'?(n===0?'Expires today':'Expires in '+n+' day'+(n===1?'':'s')):'Good until '+shortDay(d.exp)}</span>`};
+function paperPanel(){const P=papers().filter(p=>p.s!=='ok');const ok=papers().filter(p=>p.s==='ok').length;
+ return `<div class="panel" style="margin-bottom:18px"><div class="head" style="margin:0"><h3>Paperwork</h3><span class="mute">${P.length?P.length+' need attention':'All up to date'}${ok?' · '+ok+' on track':''}</span></div>
+ ${P.length?`<table class="stack"><thead><tr><th>Child</th><th>Document</th><th>Status</th><th></th></tr></thead><tbody>${P.map(p=>`<tr><td><b>${esc(full(p.k))}</b></td><td>${esc(p.d.name)}</td><td>${expBadge(p.d)}</td><td><button data-act="open" data-id="${p.k.id}">Open file</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute" style="margin:0">Add expiration dates to documents in each child\'s file and you\'ll be warned '+(+S.warnDays||30)+' days before they run out.</p>'}</div>`}
+function paperSheet(kidId){const k=kid(kidId);modal(`<h3>Add a paperwork reminder</h3><p class="mute" style="margin:0">For ${esc(full(k))}. Use this for papers you keep in a binder, with no file to upload.</p><form id="xf" class="form">
+ <label class="wide">Document<select name="name">${PAPER_KINDS.map(n=>`<option>${n}</option>`).join('')}</select></label>
+ <label>Expires on<input name="exp" type="date" required></label><label>Note (optional)<input name="note" placeholder="Copy in blue binder"></label>
+ <div class="row wide"><button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Save reminder</button></div></form>`);
+ $('#xf').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));k.docs.push({id:newId('d'),name:d.name+(d.note.trim()?' — '+d.note.trim():''),url:'',assetId:'',added:todayKey(),exp:d.exp,reminder:true});putKid(k);modal('');save('Reminder saved')}}
+
+let ST={per:{},out:{}};
+V.today=()=>{
+ const sts=S.kids.map(k=>status(k));
+ const here=sts.filter(e=>e&&e.type==='in').length,gone=sts.filter(e=>e&&e.type==='out').length,abs=sts.filter(e=>e&&e.type==='absent').length;
+ return `<div class="head"><h2>My class today</h2><div class="pills"><span class="pill">${here} here</span><span class="pill">${gone} went home</span><span class="pill">${S.kids.length-here-gone-abs} not here yet</span>${abs?`<span class="pill">${abs} absent</span>`:''}</div></div>
+ ${pendingDays().length?`<div class="banner"><span>📄 ${pendingDays().length} day${pendingDays().length>1?'s':''} of sign-in sheets not downloaded yet</span><a href="#history"><button class="btn-blue">Go download</button></a></div>`:''}
+ ${(()=>{const P=papers().filter(p=>p.s!=='ok');if(!P.length)return '';const ex=P.filter(p=>p.s==='expired').length,so=P.length-ex;return `<div class="banner"><span>${ex?ex+' document'+(ex>1?'s':'')+' expired':''}${ex&&so?' · ':''}${so?so+' expiring within '+(+S.warnDays||30)+' days':''}</span><a href="#kids"><button class="btn-blue">See paperwork</button></a></div>`})()}
+ ${isSample()?'<p class="sample">Sample kids to show how it works. Edit or remove them in Kids.</p>':''}
+ <p class="mute" style="margin-top:-8px">Your whole class. Tap a child to check them in or out. Anyone not checked in by ${cutLabel()} is marked absent automatically.</p>
+ ${S.kids.length?`<div class="class">${(ST=stays(todayKey()),S.kids).map((k,i)=>{const e=status(k),[c,l]=stLabel(e);
+ const p=ST.per[k.id];let line=e?esc(l):'&nbsp;';
+ if(p&&p.open!=null)line=`Here · <span class="clk" data-since="${p.open}" data-base="${p.ms}">${clock(p.ms+Date.now()-p.open)}</span>`;
+ else if(e&&e.type==='out'&&p)line=`Went home ${tm(e.t)}<br><b class="hrs">${dur(p.ms)} today</b>`;
+ const ps=kidPaperState(k);const rs=repSummary(k.id);const pn=rs&&(rs.pick?'Pick-up: '+rs.pick:rs.fromParent.length?'Note from parent':'');return `<button class="tile ${c}" data-act="kiosk" data-id="${k.id}">${ps?`<span class="pdot ${ps}" title="Paperwork ${ps==='expired'?'expired':'expiring soon'}"></span>`:''}${av(k,i)}<b>${esc(full(k))}</b><span class="st ${c}">${line}</span>${pn?`<span class="pnote">${esc(pn)}</span>`:''}</button>`}).join('')}</div>`:emptyKids()}`;
+};
+const emptyKids=()=>`<div class="empty"><h3>No kids yet</h3><p class="mute">Add your first child to get started.</p><button class="btn-blue" data-act="addkid">Add a child</button></div>`;
+
+V.checkin=()=>`<div class="kiosk"><div class="head"><h2>Hello! Tap your child 👋</h2><input id="ks" placeholder="Search a name" style="max-width:280px" value="${esc(kq)}"></div>
+ <div class="grid" id="kgrid">${kioskCards()}</div></div>`;
+let kq='';
+const kioskCards=()=>S.kids.map((k,i)=>({k,i})).filter(({k})=>full(k).toLowerCase().includes(kq.toLowerCase())).map(({k,i})=>{const [c,l]=stLabel(status(k));
+ return `<button class="cub ${c}" data-act="kiosk" data-id="${k.id}">${av(k,i)}<b style="font-size:20px">${esc(k.first)} ${esc(k.last[0]||'')}.</b><span class="st ${c}">${esc(l)}</span></button>`}).join('')||'<p class="mute">No match.</p>';
+
+V.kids=()=>`<div class="head"><h2>Kids</h2><button class="btn-blue" data-act="addkid">+ Add a child</button></div>
+ ${enrollPanel()}${S.kids.length?paperPanel():''}${S.kids.length?`<div class="grid">${S.kids.map((k,i)=>`<div class="cub"><div class="who">${av(k,i)}<div><b>${esc(full(k))}</b><span class="mute">${esc(k.room)} · ${k.docs.length} file${k.docs.length===1?'':'s'}</span>${kidPaperState(k)?`<br><span class="xb ${kidPaperState(k)}">${kidPaperState(k)==='expired'?'Paperwork expired':'Paperwork expiring soon'}</span>`:''}</div></div>${k.notes?`<div class="mute">${esc(k.notes)}</div>`:''}<div class="row"><button data-act="open" data-id="${k.id}">Open file</button></div></div>`).join('')}</div>`:emptyKids()}`;
+
+V.kid=id=>{const k=kid(id);if(!k)return V.kids();
+ const ev=S.log.filter(e=>e.kid===k.id).slice(-15).reverse();
+ return `<div class="head"><div class="who">${av(k)}<h2>${esc(full(k))}</h2></div><div class="row"><a href="#kids"><button>← All kids</button></a><button data-act="edit" data-id="${k.id}">Edit info</button></div></div>
+ <div class="two"><div class="panel"><h3>Info</h3>
+ <table><tbody>${[['Room',k.room],['Birthday',k.dob],['Parents',k.parents],['Phone',k.phone],['Can also pick up',k.pickups||'—'],['Notes / allergies',k.notes||'—'],['Who pays',isCcap(k)?'CCAP'+(k.caseNo?' · case '+k.caseNo:'')+' · co-pay '+money(k.copay||0)+'/month':k.rateType&&+k.rate?money(k.rate)+' '+RATE_LABEL[k.rateType]:'Family (no rate set)'],...enrollRows(k)].map(([a,b])=>`<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+ <h3>Recent sign in/out</h3>${ev.length?`<table class="stack"><thead><tr><th>Day</th><th>Time</th><th>What</th><th>By</th></tr></thead><tbody>${ev.map(e=>`<tr><td>${esc(dayKey(e.t))}</td><td>${tm(e.t)}</td><td>${e.type==='in'?'Dropped off':e.type==='out'?'Picked up':'Absent'}</td><td>${esc(e.by)}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Nothing yet.</p>'}</div>
+ <div class="panel docs"><h3>Files &amp; paperwork</h3>${k.docs.length?`<div class="dl">${k.docs.slice().reverse().map(d=>`<div class="dli"><div>${d.url&&/^\/_blob\/|^https:\/\//.test(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>`:`<b>${esc(d.name)}</b>`+(d.reminder?' <span class="mute">(paper copy)</span>':' <span class="mute">(name only)</span>')}<br><span class="mute" style="font-size:13px">Added ${esc(d.added)}</span></div><label style="font-size:13px">Expires<input type="date" data-docexp="${esc(d.id)}" data-id="${k.id}" value="${esc(d.exp||'')}" aria-label="Expiration date for ${esc(d.name)}"></label>${expBadge(d)}<button class="btn-red" data-act="rmdoc" data-id="${k.id}" data-doc="${esc(d.id)}">Remove</button></div>`).join('')}</div>`:'<p class="mute">No files yet. Upload files, or add a reminder for papers you keep in a binder.</p>'}
+ <div class="row"><a href="#upload" style="flex:1;display:flex"><button class="btn-blue" style="flex:1">Upload files</button></a><button data-act="xadd" data-id="${k.id}" style="flex:1">Add paperwork reminder</button></div></div></div>
+ <div class="panel" style="margin-top:16px"><div class="head" style="margin:0"><h3>Today's daily report</h3><div class="row"><button class="btn-blue" data-act="rep" data-id="${k.id}">Add to report</button><button data-act="repcopy" data-id="${k.id}" ${repSummary(k.id)?'':'disabled'}>Copy for text</button></div></div>${repBlock(k)}</div>`;
+};
+
+V.upload=()=>`<div class="head"><h2>Upload files</h2><span class="mute">I read each file, find the child's name, and put it in their file.</span></div>
+ <label class="drop" id="drop"><svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true"><rect x="10" y="6" width="40" height="48" rx="6" fill="var(--card)" stroke="var(--blue)" stroke-width="3"/><path d="M30 40V20M21 28l9-9 9 9" stroke="var(--blue)" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+ <b style="font-size:20px">Drop files here or tap to choose</b><span class="mute">PDF, Word (.docx), text or CSV are read inside. Photos are matched by file name.</span>
+ <input type="file" id="fin" multiple hidden></label>
+ <div style="display:grid;gap:10px;margin-top:18px" id="queue">${queueHTML()}</div>`;
+let Q=[];
+const queueHTML=()=>!Q.length?'':`<div class="head" style="margin:0"><h3>${Q.length} file${Q.length>1?'s':''}</h3>${Q.some(q=>q.kid&&!q.done&&!q.enroll)?'<button class="btn-go" data-act="fileall">File all matched</button>':''}</div>`+Q.map((q,i)=>q.enroll?`<div class="q" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="fn">${esc(q.file.name)}</div><div class="mute" style="font-size:14px">${esc(q.why)}</div></div>${q.done?`<a href="#kid-${esc(q.kid)}"><button>Open file</button></a>`:`<button class="btn-go" data-act="enadd" data-q="${i}" ${q.busy?'disabled':''}>${q.busy?'Adding…':'Add to class'}</button>`}</div>`:`<div class="q"><div><div class="fn">${esc(q.file.name)}</div><div class="mute" style="font-size:14px">${esc(q.why)}</div></div>
+ <select data-q="${i}" ${q.done?'disabled':''}><option value="">Choose a child…</option>${S.kids.map(k=>`<option value="${k.id}" ${q.kid===k.id?'selected':''}>${esc(full(k))}</option>`).join('')}</select>
+ <label style="font-size:13px">Expires (optional)<input type="date" data-qexp="${i}" value="${esc(q.exp||'')}" ${q.done?'disabled':''}></label>
+ ${q.done?`<span class="st here">✓ Filed</span>`:`<button class="btn-blue" data-act="fileone" data-q="${i}" ${q.kid&&!q.busy?'':'disabled'}>${q.busy?'Saving…':'File it'}</button>`}</div>`).join('');
+
+let histDay=todayKey();
+const what=e=>e.type==='in'?'Drop off':e.type==='out'?'Pick up':'Absent';
+const okPath=d=>typeof d==='string'&&/^[ML0-9 -]+$/.test(d);
+const sigSVG=d=>okPath(d)?`<svg class="sig" viewBox="0 0 500 200" role="img" aria-label="Signature"><path d="${d}" fill="none" stroke="#1c2333" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`:'<span class="mute">—</span>';
+const allDays=()=>[...new Set([...S.log.map(e=>dayKey(e.t)),...dayIndex])].sort().reverse();
+const pendingDays=()=>allDays().filter(d=>d<todayKey()&&!S.saved.includes(d));
+const prettyDay=d=>new Date(d+'T12:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+/* one row per visit: child, in + signature, out + signature, hours */
+function visits(day){const ev=S.log.filter(e=>dayKey(e.t)===day).sort((a,b)=>a.t-b.t);const by={};
+ for(const e of ev){const L=by[e.kid]||(by[e.kid]=[]);const open=L.length&&L[L.length-1].in&&!L[L.length-1].out&&!L[L.length-1].absent?L[L.length-1]:null;
+  if(e.type==='in')L.push({in:e});else if(e.type==='out'){if(open)open.out=e;else L.push({out:e})}else if(!L.some(v=>v.in||v.out))L.push({absent:e})}
+ for(const L of Object.values(by))if(L.some(v=>v.in||v.out))for(let x=L.length-1;x>=0;x--)if(L[x].absent)L.splice(x,1);
+ const ids=[...new Set([...S.kids.map(k=>k.id),...Object.keys(by)])];const rows=[];
+ for(const id of ids){const k=kid(id);const anyE=S.log.find(e=>e.kid===id&&e.name);const name=k?full(k):anyE?anyE.name:'(removed child)';const L=by[id];
+  if(!L){if(k&&day===todayKey())rows.push({name,none:true});continue}
+  for(const v of L){v.name=name;v.ms=v.in&&v.out?v.out.t-v.in.t:v.in&&!v.out&&day===todayKey()?Date.now()-v.in.t:null;rows.push(v)}}
+ return rows.sort((a,b)=>a.name.localeCompare(b.name)||((a.in||a.out||{}).t||0)-((b.in||b.out||{}).t||0))}
+function visitTable(day){const rows=visits(day);if(!rows.length)return '<p class="mute">No children on record.</p>';
+ const tot=rows.reduce((s,v)=>s+(v.in&&v.out?v.ms:0),0),present=new Set(rows.filter(v=>v.in).map(v=>v.name)).size;
+ return `<p class="mute" style="margin:0">${present} child${present===1?'':'ren'} attended · ${dur(tot)} total care time</p>
+ <table class="stack visits"><thead><tr><th>Child</th><th>Time in</th><th>Signature in</th><th>Time out</th><th>Signature out</th><th>Hours</th></tr></thead><tbody>${rows.map(v=>{
+  if(v.none||v.absent)return `<tr class="absrow"><td><b>${esc(v.name)}</b></td><td colspan="5">${v.absent&&v.absent.auto?'Absent · not signed in by '+cutLabel():v.absent?'Absent':day===todayKey()?'Not here yet':'Absent'}</td></tr>`;
+  return `<tr><td><b>${esc(v.name)}</b></td><td class="tm">${v.in?tm(v.in.t):'—'}</td><td>${v.in?sigSVG(v.in.sig):''}</td><td class="tm">${v.out?tm(v.out.t):v.in&&day===todayKey()?'<span class="st here">Still here</span>':'<span class="st no">Not signed out</span>'}</td><td>${v.out?sigSVG(v.out.sig):''}</td><td class="tm"><b>${v.ms!=null?dur(v.ms):'—'}</b></td></tr>`}).join('')}</tbody></table>`}
+V.history=()=>{const ev=S.log.filter(e=>dayKey(e.t)===histDay).sort((a,b)=>a.t-b.t);const sy=stays(histDay);const days=allDays();
+ return `<div class="head"><h2>Sign-in sheets</h2><input type="date" id="hd" value="${histDay}" style="max-width:200px"></div>
+ <div class="panel" style="margin-bottom:18px"><div class="head" style="margin:0"><h3>${esc(prettyDay(histDay))}</h3><div class="row"><button class="btn-blue" data-act="dlpdf" data-day="${histDay}" ${ev.length?'':'disabled'}>Download signed sheet (PDF)</button><button data-act="dlcsv" data-day="${histDay}" ${ev.length?'':'disabled'}>Download for Excel</button></div></div>
+ ${visitTable(histDay)}</div>
+ <div class="head"><h3>Every day on record</h3>${days.length?'<button data-act="dlall">Download everything for Excel</button>':''}</div>
+ <p class="mute" style="margin-top:-8px">Every sign-in and sign-out is kept here. Download each day's sheet to keep your own copy.</p>
+ <div class="days">${days.map(d=>{const n=S.log.filter(e=>dayKey(e.t)===d).length;return `<div class="day"><b>${esc(prettyDay(d))} <span class="mute" style="font-weight:600">· ${n} entr${n>1?'ies':'y'}</span></b>${S.saved.includes(d)?'<span class="st here">✓ Downloaded</span>':d<todayKey()?'<span class="st no">Not downloaded</span>':'<span class="st out">Today</span>'}<button data-act="dlpdf" data-day="${d}">PDF</button><button data-act="dlcsv" data-day="${d}">Excel</button></div>`}).join('')||'<p class="mute">No records yet.</p>'}</div>`};
+
+/* signature pad */
+function sigInit(){const c=$('#sigc');if(!c||c.dataset.on)return;c.dataset.on=1;
+ const fit=()=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;sigDraw()};fit();
+ let cur=null;const pt=ev=>{const r=c.getBoundingClientRect();return[Math.max(0,Math.min(500,Math.round((ev.clientX-r.left)/r.width*500))),Math.max(0,Math.min(200,Math.round((ev.clientY-r.top)/r.height*200)))]};
+ c.onpointerdown=ev=>{ev.preventDefault();c.setPointerCapture(ev.pointerId);cur=[pt(ev)];K.strokes.push(cur);K.err='';const m=document.querySelector('.sheet .msg');if(m)m.remove();sigDraw()};
+ c.onpointermove=ev=>{if(!cur)return;const p=pt(ev),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=3){cur.push(p);sigDraw()}};
+ c.onpointerup=c.onpointercancel=()=>{cur=null};
+}
+function sigDraw(){const c=$('#sigc');if(!c||!K)return;const x=c.getContext('2d'),s=c.width/500;x.clearRect(0,0,c.width,c.height);
+ x.lineWidth=3*s;x.lineCap=x.lineJoin='round';x.strokeStyle='#1c2333';
+ for(const st of K.strokes){x.beginPath();st.forEach((p,i)=>i?x.lineTo(p[0]*s,p[1]*s):x.moveTo(p[0]*s,p[1]*s));if(st.length===1)x.lineTo(st[0][0]*s+.5,st[0][1]*s);x.stroke()}
+ const sp=c.parentNode.querySelector('span');if(sp)sp.style.display=K.strokes.length?'none':''}
+const sigPath=st=>st.map(s=>'M'+s.map(p=>p[0]+' '+p[1]).join('L')).join('');
+const strokesOf=d=>okPath(d)?d.split('M').filter(Boolean).map(s=>s.split('L').map(p=>p.trim().split(' ').map(Number))):[];
+
+/* downloads */
+let dlNS=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>dlNS=d).catch(()=>{});
+async function offer(filename,data,day){
+ if(!dlNS){try{const blob=data instanceof Blob?data:new Blob([data],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);if(day&&!S.saved.includes(day))putConfig({saved:{[day]:1}});toast('Downloaded')}catch(e){toast('Couldn\'t download here')}return}
+ try{await dlNS.save({filename,data});if(day&&!S.saved.includes(day)){putConfig({saved:{[day]:1}});save('Saved to your downloads')}else toast('Saved to your downloads')}
+ catch(e){const c=e&&e.code;toast(c==='declined'?'Download cancelled':c==='rate_limited'?'One moment, then try again':'Couldn\'t download here')}
+}
+const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csvFor(days){const rows=[['Date','Child','Time in','Time out','Hours','Signed in','Signed out','Status']];
+ for(const d of days.slice().sort())for(const v of visits(d)){if(v.none||v.absent){rows.push([d,v.name,'','','','','','Absent']);continue}
+  rows.push([d,v.name,v.in?tm(v.in.t):'',v.out?tm(v.out.t):'',v.in&&v.out?hrs(v.ms):'',v.in&&v.in.sig?'Yes':'No',v.out&&v.out.sig?'Yes':'No',v.out?'Present':'Not signed out'])}
+ return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+async function pdfFor(day){
+ await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+ const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter',orientation:'landscape'});const rows=visits(day);
+ const X=[30,200,268,408,476,616,762],H=56;let y=0,pg=0;
+ const sig=(d,x,yy)=>{doc.setLineWidth(1.3);for(const st of strokesOf(d))for(let i=1;i<st.length;i++)doc.line(x+st[i-1][0]*.24,yy+st[i-1][1]*.24,x+st[i][0]*.24,yy+st[i][1]*.24)};
+ const header=()=>{if(pg++)doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(S.center,30,42);doc.setFontSize(12);doc.setFont('helvetica','normal');
+  doc.text('Daily attendance record  ·  '+prettyDay(day),30,62);doc.setFontSize(9);doc.text('Page '+pg,762,42,{align:'right'});
+  doc.setFillColor(235,241,255);doc.rect(30,78,732,24,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);
+  ['Child','Time in','Parent signature in','Time out','Parent signature out','Hours'].forEach((t,i)=>doc.text(t,X[i]+4,94));y=104};
+ header();
+ for(const v of rows){if(y+H>560)header();doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(0);
+  doc.setFont('helvetica','bold');doc.text(doc.splitTextToSize(v.name,160),X[0]+4,y+30);doc.setFont('helvetica','normal');
+  if(v.none||v.absent){doc.setTextColor(110);doc.text(v.absent&&v.absent.auto?'Absent (not signed in by '+cutLabel()+')':'Absent',X[1]+4,y+30);doc.setTextColor(0)}
+  else{if(v.in){doc.text(tm(v.in.t),X[1]+4,y+30);sig(v.in.sig,X[2]+4,y+4)}
+   if(v.out){doc.text(tm(v.out.t),X[3]+4,y+30);sig(v.out.sig,X[4]+4,y+4)}else{doc.setTextColor(180,40,30);doc.text('Not signed out',X[3]+4,y+30);doc.setTextColor(0)}
+   if(v.in&&v.out){doc.setFont('helvetica','bold');doc.text(dur(v.ms),X[5]+4,y+30)}}
+  doc.setDrawColor(210);doc.setLineWidth(.5);doc.line(30,y+H,762,y+H);for(const x of X.slice(1,-1))doc.line(x,y,x,y+H);doc.setDrawColor(0);y+=H}
+ const tot=rows.reduce((s,v)=>s+(v.in&&v.out?v.ms:0),0),present=new Set(rows.filter(v=>v.in).map(v=>v.name)).size,absent=rows.filter(v=>v.none||v.absent).length;
+ if(y+70>580)header();doc.setFontSize(10);doc.setFont('helvetica','bold');
+ doc.text(`Children present: ${present}    Absent: ${absent}    Total care time: ${dur(tot)}`,30,y+22);doc.setFont('helvetica','normal');
+ doc.text('Reviewed by (staff): ______________________________     Date: ______________',30,y+48);
+ doc.setFontSize(8);doc.setTextColor(120);doc.text('Generated '+new Date().toLocaleString(),762,y+48,{align:'right'});doc.setTextColor(0);
+ return doc.output('blob');
+}
+
+/* parent side / teacher side */
+var mode=null;try{mode=localStorage.getItem('daycare-test-mode')}catch(e){}
+var bootMode=mode,unlocked=false;
+if(!S.tcode)mode='teacher';else if(mode!=='teacher')mode='parent';
+function setMode(m){mode=m;unlocked=m==='teacher';try{localStorage.setItem('daycare-test-mode',m)}catch(e){}modal('');K=null;location.hash=m==='parent'?'checkin':'today';render()}
+async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sprouts:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'p:'+s}}
+let lastTouch=Date.now();['pointerdown','keydown'].forEach(t=>addEventListener(t,()=>lastTouch=Date.now(),true));
+setInterval(()=>{if(mode==='teacher'&&S.tcode&&Date.now()-lastTouch>(S.lockMin||10)*60000)setMode('parent')},15000);
+function loginSheet(err){modal(`<h3>Teacher login</h3><p class="mute">Enter the teacher passcode to open the teacher side.</p><form id="lf" style="display:grid;gap:12px"><input id="lc" class="code" type="password" inputmode="numeric" autocomplete="off" aria-label="Teacher passcode">${err?'<div class="msg">That passcode didn\'t match.</div>':''}<div class="row"><button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Open teacher side</button></div></form>`);
+ $('#lc').focus();$('#lf').onsubmit=async ev=>{ev.preventDefault();if(await hash($('#lc').value)===S.tcode)setMode('teacher');else loginSheet(1)}}
+function settingsSheet(){modal(`<h3>Settings</h3><form id="sf" class="form">
+ <label class="wide">Daycare name<input name="center" value="${esc(S.center)}"></label>
+ <label>${S.tcode?'New teacher passcode':'Teacher passcode'}<input name="c1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${S.tcode?'Leave blank to keep':'At least 4 digits'}"></label>
+ <label>Type it again<input name="c2" type="password" inputmode="numeric" autocomplete="new-password"></label>
+ <label>Auto-absent time<input name="cutoff" type="time" value="${esc(S.cutoff||'13:00')}"></label>
+ <label>Lock to parent side after (minutes idle)<input name="lockMin" type="number" min="1" max="120" value="${S.lockMin||10}"></label>
+ <label>Closing time (late pick-up after)<input name="closeTime" type="time" value="${esc(S.closeTime||'18:00')}"></label>
+ <label>Warn about paperwork (days before)<input name="warnDays" type="number" min="1" max="180" value="${S.warnDays||30}"></label>
+ <label>Late fee ($)<input name="lateAmt" type="number" min="0" step="0.01" value="${S.lateAmt??1}"></label>
+ <label class="wide">Email for enrollment forms<input name="enrollEmail" type="email" value="${esc(S.enrollEmail||'')}" placeholder="you@yourdaycare.com"></label>
+ <label>…for every (minutes late)<input name="lateMin" type="number" min="1" max="60" value="${S.lateMin||1}"></label>
+ <div id="serr" class="wide"></div>
+ <div class="row wide"><button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Save</button></div></form>`);
+ $('#sf').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  if(d.c1||!S.tcode){if(d.c1.length<4)return $('#serr').innerHTML='<div class="msg">Use at least 4 digits or letters.</div>';if(d.c1!==d.c2)return $('#serr').innerHTML='<div class="msg">The two passcodes don\'t match.</div>';S.tcode=await hash(d.c1)}
+  putConfig({center:d.center.trim()||S.center,cutoff:d.cutoff||'13:00',lockMin:Math.max(1,Math.min(120,+d.lockMin||10)),tcode:S.tcode,closeTime:d.closeTime||'18:00',lateAmt:Math.max(0,+d.lateAmt||0),lateMin:Math.max(1,Math.min(60,+d.lateMin||1)),warnDays:Math.max(1,Math.min(180,+d.warnDays||30)),enrollEmail:(d.enrollEmail||'').trim()});modal('');save('Settings saved')}}
+function render(){
+ let h=location.hash.slice(1)||(mode==='parent'?'checkin':'today');
+ document.body.classList.toggle('parent',mode==='parent');
+ if(mode==='parent'&&h!=='checkin'){h='checkin';try{history.replaceState(null,'','#checkin')}catch(e){}}
+ let tl=$('#tools');if(!tl){tl=document.createElement('div');tl.id='tools';tl.className='tools';$('.brand').appendChild(tl)}
+ tl.innerHTML=mode==='parent'?'<button data-act="login">Teacher login</button>':`<button data-act="settings">Settings</button><button data-act="lock">${S.tcode?'Switch to parent side':'Set up parent side'}</button>`;
+ const name=h.startsWith('kid-')?'kids':h;
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+name));
+ $('#cname').textContent=S.center;
+ $('#today').textContent=new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+ $('#app').innerHTML=(dbNote?`<div class="banner"><span>${esc(dbNote)}</span></div>`:'')+(!ready&&!S.kids.length?'<div class="empty"><h3>Loading your class…</h3></div>':h.startsWith('kid-')?V.kid(h.slice(4)):(V[h]||V.today)());
+}
+
+/* modals */
+function modal(html){$('#modal').innerHTML=html?`<div class="veil" data-act="veil"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`:''}
+let K=null;
+function kioskSheet(){const k=kid(K.id),e=status(k);setTimeout(sigInit,0);
+ if(K.done&&K.type==='in'&&!K.noteDone){const N=K.note||(K.note={chips:[],bottle:'',pickup:'',text:''});const ch=(v)=>`<button type="button" data-act="pnchip" data-v="${esc(v)}" class="${N.chips.includes(v)?'on':''}">${esc(v)}</button>`;
+  return modal(`<div class="who">${av(k)}<div><h3>${esc(k.first)} is checked in</h3><span class="st here">${tm(Date.now())} · Thank you!</span></div></div>
+  <div class="rgrp"><b>Anything we should know today?</b><span class="mute" style="font-size:15px">Optional. Tap any that fit.</span>
+  <div class="chips">${['Didn\'t sleep well','Not feeling 100%','Already ate breakfast','Teething','Extra hungry today'].map(ch).join('')}</div>
+  <div class="two" style="gap:10px"><label>Last bottle or meal at<input type="time" data-pn="bottle" value="${esc(N.bottle)}"></label><label>Someone else picking up today?<input data-pn="pickup" value="${esc(N.pickup)}" placeholder="Name"></label></div>
+  <label>Note for the teacher<input data-pn="text" value="${esc(N.text)}" placeholder="Anything else"></label></div>
+  <div class="row"><button data-act="pnskip">Skip</button><button class="btn-go" data-act="pnsave">Send to teacher</button></div>`)}
+ if(K.done)return modal(`<div class="big-ok"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="var(--go)"/><path d="M28 50l13 13 27-29" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Thank you!</h3><p style="font-size:20px">${esc(k.first)} is ${K.type==='in'?'checked in':'checked out'} at ${tm(Date.now())}.</p>${K.type==='out'&&repSummary(k.id)?`<div style="text-align:left;width:100%;border-top:2px solid var(--line);padding-top:12px"><h3 style="font-size:22px;margin-bottom:8px">${esc(k.first)}'s day</h3>${repBlock(k,todayKey(),{parent:true})}</div>`:''}<button class="btn-blue" data-act="close">Done</button></div>`);
+ const people=[...list(k.parents),...list(k.pickups)];
+ if(!K.type)return modal(`<div class="who">${av(k)}<div><h3>${esc(full(k))}</h3><span class="st ${stLabel(e)[0]}">${esc(stLabel(e)[1])}</span></div></div>
+ ${(()=>{const hr=new Date().getHours(),both=hr>=19||hr<1,isIn=!!e&&e.type==='in',sIn=both||!isIn,sOut=both||isIn;return `<div class="choice ${sIn&&sOut?'':'one'}">${sIn?'<button class="btn-go" data-act="ktype" data-v="in">Check in</button>':''}${sOut?'<button class="btn-blue" data-act="ktype" data-v="out">Check out</button>':''}</div>`})()}
+ <div class="row">${mode==='teacher'&&!e?`<button data-act="absent" data-id="${k.id}">Mark absent today</button>`:''}${mode==='teacher'?`<button data-act="rep" data-id="${k.id}">Daily report</button><button data-act="open" data-id="${k.id}">Open file</button>`:''}<button data-act="close">Cancel</button></div>`);
+ modal(`<div class="who">${av(k)}<h3>${esc(full(k))}</h3></div>
+ <div class="seg" style="grid-template-columns:1fr"><button class="on" tabindex="-1" style="pointer-events:none">${K.type==='in'?'Checking in (drop off)':'Checking out (pick up)'}</button></div>
+ <div><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><b>Sign here with your finger</b><button data-act="sigclr" style="flex:none">Clear</button></div>
+ <div class="sigbox"><div class="x"></div><span>✍ Signature</span><canvas id="sigc"></canvas></div></div>
+ ${K.err?`<div class="msg">${esc(K.err)}</div>`:''}
+ <div class="row"><button data-act="close">Cancel</button><button class="btn-go" data-act="ksubmit">${K.type==='in'?'Check in':'Check out'}</button></div>
+ ${e&&e.type==='in'&&K.type==='in'?'<p class="mute">Already checked in today.</p>':''}`);
+}
+function shrink(f){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const s=160,c=document.createElement('canvas');c.width=c.height=s;const m=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);URL.revokeObjectURL(img.src);ok(c.toDataURL('image/jpeg',.8))};img.onerror=no;img.src=URL.createObjectURL(f)})}
+function kidForm(k){const n=!k;k=k||{first:'',last:'',room:'',dob:'',parents:'',phone:'',pickups:'',notes:''};
+ modal(`<h3>${n?'Add a child':'Edit '+esc(k.first)}</h3><form id="kf" class="form">
+ <div class="wide who"><span id="phprev">${av(k.first?k:{first:'?',last:'',photo:k.photo},0)}</span><div style="flex:1;display:grid;gap:6px"><span style="font-weight:700;font-size:14px">Photo (optional)</span><div class="row"><label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border-radius:14px;background:var(--blue);color:#fff;font-size:16px;cursor:pointer;position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Take photo<input type="file" accept="image/*" capture="environment" id="phcam" style="position:absolute;width:1px;height:1px;opacity:0"></label><label style="flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:16px;cursor:pointer;position:relative">Choose photo<input type="file" accept="image/*" id="phin" style="position:absolute;width:1px;height:1px;opacity:0"></label></div></div><input type="hidden" name="photo" id="phval" value="${okPhoto(k.photo)?k.photo:''}"></div>
+ ${[['first','First name'],['last','Last name'],['room','Room / group'],['dob','Birthday','date'],['parents','Parents (comma between names)','text','wide'],['phone','Phone','tel','wide'],['pickups','Others allowed to pick up (comma between names)','text','wide'],['notes','Notes / allergies','text','wide']].map(([f,l,t,w])=>`<label class="${w||''}">${l}<input name="${f}" type="${t||'text'}" value="${esc(k[f])}" ${f==='first'||f==='last'?'required':''}></label>`).join('')}
+ <label>Who pays<select name="payer"><option value="family" ${k.payer!=='ccap'?'selected':''}>Family pays</option><option value="ccap" ${k.payer==='ccap'?'selected':''}>CCAP (state assistance)</option></select></label>
+ <label>CCAP case / certificate #<input name="caseNo" value="${esc(k.caseNo||'')}" placeholder="Only for CCAP"></label>
+ <label>CCAP daily rate ($)<input name="ccapRate" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(k.ccapRate||'')}" placeholder="From approval letter"></label>
+ <label>Parent co-pay per month ($)<input name="copay" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(k.copay??'')}" placeholder="From approval letter"></label>
+ <label class="wide">CCAP approved days per week<select name="ccapDays">${[5,4,3,2,1].map(n=>`<option ${(+k.ccapDays||5)===n?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>Billing (families who pay)<select name="rateType"><option value="">No rate</option>${['hourly','daily','weekly'].map(v=>`<option value="${v}" ${k.rateType===v?'selected':''}>${v==='hourly'?'Per hour':v==='daily'?'Per day attended':'Per week attended'}</option>`).join('')}</select></label>
+ <label>Rate ($)<input name="rate" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(k.rate||'')}" placeholder="0.00"></label>
+ <div class="row wide">${n?'':`<button type="button" class="btn-red" data-act="delkid" data-id="${k.id}">Remove child</button>`}<button type="button" data-act="close">Cancel</button><button class="btn-blue" type="submit">Save</button></div></form>`);
+ $('#phcam').onchange=$('#phin').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const d=await shrink(f);$('#phval').value=d;$('#phprev').innerHTML=`<img class="av" alt="" src="${d}" style="object-fit:cover">`}catch(e){toast("Couldn't read that picture")}};
+ $('#kf').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  if(n){k={id:'k'+Date.now().toString(36),...d,docs:[],order:Date.now()};S.kids.push(k)}else Object.assign(k,d);putKid(k);
+  modal('');save(n?d.first+' added':'Saved')};
+}
+
+/* file reading + name matching */
+const loaded={};
+function lib(src){return loaded[src]||(loaded[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)}))}
+async function readText(f){
+ const ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(['txt','csv','md','json','tsv'].includes(ext))return await f.text();
+ if(ext==='pdf'){await lib('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');await lib('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let out='';
+  for(let p=1;p<=Math.min(pdf.numPages,25);p++){const c=await (await pdf.getPage(p)).getTextContent();out+=' '+c.items.map(i=>i.str).join(' ')}return out}
+ if(ext==='docx'){await lib('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js');return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+ return '';
+}
+const norm=s=>' '+String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z]+/g,' ').trim()+' ';
+function match(name,text){
+ const T=norm(name.replace(/[_\-.]+/g,' ')+' '+text);
+ const firsts={};S.kids.forEach(k=>{const f=norm(k.first);firsts[f]=(firsts[f]||0)+1});
+ const sc=S.kids.map(k=>{const f=norm(k.first).trim(),l=norm(k.last).trim();let s=0,w='';
+  if(T.includes(' '+f+' '+l+' ')||T.includes(' '+l+' '+f+' ')){s=3;w='Found the full name "'+full(k)+'"'}
+  else if(T.includes(' '+f+' ')&&T.includes(' '+l+' ')){s=2;w='Found "'+k.first+'" and "'+k.last+'"'}
+  else if(T.includes(' '+f+' ')&&firsts[norm(k.first)]===1){s=1;w='Found the first name "'+k.first+'"'}
+  return{k,s,w}}).sort((a,b)=>b.s-a.s);
+ if(!sc.length||!sc[0].s)return{why:"Couldn't find a child's name — pick one"};
+ if(sc[1]&&sc[1].s===sc[0].s)return{why:'More than one child named — pick one'};
+ return{kid:sc[0].k.id,why:sc[0].w};
+}
+async function addFiles(files){
+ for(const f of files){const q={file:f,why:'Reading…'};Q.push(q);
+  refreshQ();try{const t=await readText(f);const en=parseEnroll(t);if(en){q.enroll=en;const ex=S.kids.find(x=>norm(full(x))===norm(str(en.child.first)+' '+str(en.child.last)));q.why=ex?'Enrollment form for '+full(ex)+' — already in your class; the form will be filed':'Enrollment form for a new child: '+str(en.child.first)+' '+str(en.child.last)}else Object.assign(q,match(f.name,t))}catch(e){Object.assign(q,match(f.name,''));q.why+=' (couldn\'t read inside the file)'}refreshQ()}
+}
+const refreshQ=()=>{const el=$('#queue');if(el)el.innerHTML=queueHTML()};
+async function fileOne(q){
+ const k=kid(q.kid);if(!k||q.done)return;q.busy=true;refreshQ();
+ let url='',assetId='';
+ if(assets){try{const r=await assets.upload(q.file);url=r.url||('/_blob/'+r.id);assetId=r.id}catch(e){toast("That file type can't be stored — saved its name. Save it as PDF to keep it.")}}
+ else toast('File storage isn\'t available here — saved the name only');
+ k.docs.push({id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:q.file.name,url,assetId,added:todayKey(),...(q.exp?{exp:q.exp}:{})});
+ q.done=true;q.busy=false;putKid(k);save('Filed to '+k.first+"'s file",1500);refreshQ();
+}
+
+/* events */
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ if(a==='login'){loginSheet();return}
+ if(a==='settings'){settingsSheet();return}
+ if(a==='lock'){if(S.tcode)setMode('parent');else{settingsSheet();toast('Pick a teacher passcode first')}return}
+ if(mode==='parent'&&!['kiosk','ktype','kwho','kother','sigclr','ksubmit','close','veil','pnchip','pnsave','pnskip','pview','pvclose'].includes(a))return;
+ if(a==='veil'&&ev.target!==b)return;
+ if(a==='veil'||a==='close'){modal('');K=null;R=null;G=null;return}
+  if(a==='absent'){modal('');K=null;addLog(kid(id),'absent','Staff',1);save(kid(id).first+' marked absent')}
+ if(a==='open'){modal('');K=null;location.hash='kid-'+id}
+ if(a==='addkid')kidForm();
+ if(a==='edit')kidForm(kid(id));
+ if(a==='delkid'){if(b.dataset.sure){S.kids=S.kids.filter(k=>k.id!==id);delKid(id);modal('');location.hash='kids';save('Removed')}else{b.dataset.sure=1;b.textContent='Tap again to remove'}}
+ if(a==='rmdoc'){if(b.dataset.sure){const k=kid(id);k.docs=k.docs.filter(d=>d.id!==b.dataset.doc);putKid(k);save('File removed')}else{b.dataset.sure=1;b.textContent='Sure?'}}
+ if(a==='kiosk'){const e=status(kid(id));K={id,type:'',who:'',strokes:[],other:false};kioskSheet()}
+ if(a==='ktype'){K.type=b.dataset.v;K.other=false;K.who='';K.err='';kioskSheet()}
+ if(a==='kwho'){K.who=b.dataset.v;K.other=false;K.err='';kioskSheet()}
+ if(a==='kother'){K.other=true;K.who='';kioskSheet()}
+ if(a==='sigclr'){K.strokes=[];sigDraw()}
+ if(a==='ksubmit'){const k=kid(K.id);if(K.other){const n=$('#kname');if(n)K.who=n.value.trim()}
+  const ok=[...list(k.parents),...list(k.pickups)].map(x=>x.toLowerCase());
+  K.who='Parent';
+  if(!K.strokes.some(s=>s.length>2))K.err='Please sign in the box.';
+  else{addLog(k,K.type,K.who,0,sigPath(K.strokes));K.done=true;kioskSheet();save('');const hold=K.type==='in'?60000:repSummary(k.id)?30000:3000;setTimeout(()=>{if(K&&K.done){modal('');K=null}},hold);return}
+  kioskSheet()}
+ if(a==='pnchip'&&K&&K.note){const v=b.dataset.v,c=K.note.chips;c.includes(v)?c.splice(c.indexOf(v),1):c.push(v);kioskSheet()}
+ if(a==='pnskip'){modal('');K=null}
+ if(a==='pnsave'&&K&&K.note){const N=K.note,k=kid(K.id);const bt=N.bottle?(()=>{const[hh,mm]=N.bottle.split(':').map(Number);return 'Last bottle/meal at '+new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})})():'';
+  const detail=[...N.chips,bt,N.text.trim()].filter(Boolean).join(' · ');if(detail||N.pickup.trim())putRep({id:newId('r'),kid:k.id,kind:'parent',detail,pickup:N.pickup.trim().slice(0,80),t:Date.now(),by:'Parent'});modal('');K=null;toast(detail||N.pickup.trim()?'Sent to the teacher — have a great day!':'Have a great day!')}
+ if(a==='pview'){const it=(S.rep[todayKey()]||{})[b.dataset.v];if(it&&safeImg(it.url)){const d=document.createElement('div');d.className='pview';d.setAttribute('data-act','pvclose');d.innerHTML=`<img src="${esc(it.url)}" alt="Photo"><button type="button" data-act="pvclose">Close</button>`;document.body.appendChild(d)}}
+ if(a==='pvclose'){document.querySelectorAll('.pview').forEach(x=>x.remove());return}
+ if(a==='rbring'){const v=b.dataset.v,on=bringList(R.kid).includes(v);putRep({id:newId('r'),kid:R.kid,kind:'bring',detail:v,off:on,t:Date.now(),by:'Staff'});toast(on?v+' removed from the list':'Parents will be asked to bring '+v.toLowerCase())}
+ if(a==='rep'){modal('');K=null;R={kid:id};repSheet()}
+ if(a==='rmeal'){R.meal=b.dataset.v;repSheet()}
+ if(a==='ramt'){repLog([R.kid],'meal',b.dataset.v,R.meal);toast(R.meal+': '+b.dataset.v);R.meal='';repSheet()}
+ if(a==='rlog'){const[kd,dt]=b.dataset.v.split('|');repLog([R.kid],kd,dt);toast((kd==='nap'?(dt==='start'?'Nap started':'Nap ended'):REP_KINDS[kd]+': '+dt)+' — saved')}
+ if(a==='rnote'){const v=($('#rnote')||{}).value||'';if(v.trim()){repLog([R.kid],'note',v.trim());toast('Note added')}}
+ if(a==='rdel'){const it=(S.rep[todayKey()]||{})[b.dataset.v];if(it)putRep({...it,removed:true})}
+ if(a==='repcopy'){const k=kid(id),txt=repText(k,location.hash==='#reports'?repDay:todayKey());try{await navigator.clipboard.writeText(txt);toast('Copied — paste it into a text to the parent')}catch(e){modal(`<h3>Copy this report</h3><textarea style="min-height:200px">${esc(txt)}</textarea><div class="row"><button class="btn-blue" data-act="close">Done</button></div>`)}}
+ if(a==='glog'){G={};groupSheet()}
+ if(a==='gact'){G.act=b.dataset.v;G.err='';groupSheet()}
+ if(a==='gamt'){G.amt=b.dataset.v;G.err='';groupSheet()}
+ if(a==='gsave'){const[kd,dt]=(G.act||'').split('|');if(!kd)G.err='Pick what happened first.';else if(kd==='meal'&&!G.amt)G.err='Pick how much they ate.';else if(!G.picked.size)G.err='Pick at least one child.';
+  if(G.err){groupSheet();return}if(kd==='meal')repLog([...G.picked],'meal',G.amt,dt);else repLog([...G.picked],kd,dt);modal('');toast('Saved for '+G.picked.size+' child'+(G.picked.size===1?'':'ren'));G=null}
+ if(a==='bper'){BP.p=b.dataset.v;if(BP.p==='custom'&&!BP.from){const P=period();BP.from=P.from;BP.to=P.to}render()}
+ if(a==='payadd')paySheet(b.dataset.v);
+ if(a==='paydel'){if(b.dataset.sure){const p=S.pay.find(x=>x.id===b.dataset.v);if(p)putPay({...p,removed:true})}else{b.dataset.sure=1;b.textContent='Remove?'}}
+ if(a==='bxls'){const P=period();await loadRange(P.from,P.to);await offer(`Billing ${P.from} to ${P.to}.csv`,billCsv(P),null)}
+ if(a==='binv'){const P=period();await loadRange(P.from,P.to);b.disabled=true;try{const f=families().find(x=>x.key===b.dataset.v);await offer(`Invoice ${f.name.replace(/[^A-Za-z0-9 ]+/g,' ').trim()} ${P.from}.pdf`,await invoicePdf(b.dataset.v,P),null)}catch(e){toast("Couldn't make the invoice")}b.disabled=false}
+ if(a==='xadd')paperSheet(id);
+ if(a==='stchk')stateCheckSheet(id);
+ if(a==='cpdf'){const k=kid(id);b.disabled=true;try{await offer(`CCAP ${full(k)} ${CP.m}.pdf`,await ccapPdf(k,CP.m),null)}catch(e){toast("Couldn't make the PDF")}b.disabled=false}
+ if(a==='cxls'){const R0=monthRange(CP.m);await loadRange(R0.from,R0.to);await offer(`CCAP ${CP.m}.csv`,ccapCsv(CP.m),null)}
+ if(a==='encopy'){try{await navigator.clipboard.writeText(enrollLink());toast('Link copied — paste it in a text or email')}catch(e){toast('Select the link and copy it')}}
+ if(a==='fileone')fileOne(Q[b.dataset.q]);
+ if(a==='fileall')for(const q of Q)if(q.kid&&!q.done&&!q.enroll)await fileOne(q);
+ if(a==='enadd'){const q=Q[b.dataset.q];if(q&&!q.done&&!q.busy)await addEnrolled(q)}
+ if(a==='dlpdf'||a==='dlcsv')await loadDay(b.dataset.day);
+ if(a==='dlpdf'){const d=b.dataset.day;b.disabled=true;try{const blob=await pdfFor(d);await offer(`Sign-in sheet ${d}.pdf`,blob,d)}catch(e){toast('Couldn\'t make the PDF')}b.disabled=false}
+ if(a==='dlcsv'){const d=b.dataset.day;await offer(`Sign-in sheet ${d}.csv`,csvFor([d]),null)}
+ if(a==='dlall'){toast('Gathering every day…');await loadAllDays()}
+ if(a==='dlall')await offer(`All sign-ins through ${todayKey()}.csv`,csvFor(allDays()),null);
+ if(a==='csv'){const rows=[['Date','Time','Child','What','By']].concat(S.log.filter(e=>dayKey(e.t)===histDay).map(e=>{const k=kid(e.kid);return[dayKey(e.t),tm(e.t),k?full(k):'',e.type==='in'?'Dropped off':e.type==='out'?'Picked up':'Absent',e.by]}));
+  try{await navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n'));toast('Copied — paste into Excel or Sheets')}catch(e){toast("Couldn't copy here")}}
+});
+document.addEventListener('input',ev=>{
+ if(ev.target.id==='ks'){kq=ev.target.value;$('#kgrid').innerHTML=kioskCards()}
+ if(ev.target.id==='kname'&&K)K.who=ev.target.value;
+ if(ev.target.dataset.pn&&K&&K.note)K.note[ev.target.dataset.pn]=ev.target.value;
+});
+document.addEventListener('change',ev=>{
+ if(ev.target.id==='fin')addFiles([...ev.target.files]);
+ if(ev.target.dataset.q!=null&&ev.target.tagName==='SELECT'){const q=Q[ev.target.dataset.q];q.kid=ev.target.value;q.why=q.kid?'Picked by you':q.why;refreshQ()}
+ if(ev.target.id==='hd'){histDay=ev.target.value||todayKey();render();loadDay(histDay)}
+ if(ev.target.id==='rd'){repDay=ev.target.value||todayKey();loadDay(repDay);loadRep(repDay);render()}
+ if(ev.target.id==='repall'){repAll=ev.target.checked;render()}
+ if(ev.target.id==='cpm'){CP.m=ev.target.value;render()}
+ if(ev.target.id==='enin'&&ev.target.files.length){const fs=[...ev.target.files];location.hash='upload';setTimeout(()=>addFiles(fs),50)}
+ if(ev.target.id==='bfrom'||ev.target.id==='bto'){BP[ev.target.id==='bfrom'?'from':'to']=ev.target.value;if(BP.from&&BP.to&&BP.from>BP.to)[BP.from,BP.to]=[BP.to,BP.from];render()}
+ if(ev.target.dataset.gk&&G){ev.target.checked?G.picked.add(ev.target.dataset.gk):G.picked.delete(ev.target.dataset.gk);groupSheet()}
+ if(ev.target.dataset.docexp){const k=kid(ev.target.dataset.id),d=k&&k.docs.find(x=>x.id===ev.target.dataset.docexp);if(d){if(ev.target.value)d.exp=ev.target.value;else delete d.exp;putKid(k);save('Expiration date saved')}}
+ if(ev.target.dataset.qexp!=null){const q=Q[ev.target.dataset.qexp];if(q)q.exp=ev.target.value}
+});
+['dragover','dragenter'].forEach(t=>document.addEventListener(t,ev=>{const d=ev.target.closest&&ev.target.closest('#drop');if(d){ev.preventDefault();d.classList.add('over')}}));
+document.addEventListener('dragleave',ev=>{const d=ev.target.closest&&ev.target.closest('#drop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',ev=>{const d=ev.target.closest&&ev.target.closest('#drop');if(d){ev.preventDefault();d.classList.remove('over');addFiles([...ev.dataTransfer.files])}});
+addEventListener('hashchange',()=>{modal('');R=null;G=null;render();scrollTo(0,0)});
+render();
+setInterval(()=>{for(const el of document.querySelectorAll('.clk'))el.textContent=clock(+el.dataset.base+Date.now()-el.dataset.since)},1000);
+setTimeout(autoAbsent,4000);setInterval(autoAbsent,30000);
+})();
+</script>
+</body></html>
