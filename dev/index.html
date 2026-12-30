@@ -317,7 +317,7 @@ if(window.claude&&window.claude.use){
 }else{ready=true;
  /* running on its own (not inside Claude): start with a sample class the first time */
  let had=false;try{had=!!localStorage.getItem(KEY)}catch(e){}
- if(!had&&!S.kids.length){S.center='Little Sprouts Daycare';S.kids=[['Sofia','Martinez','Ana Martinez, Luis Martinez'],['Liam','Johnson','Keisha Johnson'],['Emma','Nguyen','Thao Nguyen'],['Noah','Kowalski','Anna Kowalski'],['Mia','Brown','Jessica Brown'],['Mateo','Garcia','Carmen Garcia']].map((x,i)=>({id:'k'+(i+1),first:x[0],last:x[1],room:i%2?'Ladybugs':'Bumblebees',dob:'',parents:x[2],phone:'',pickups:'',notes:'',docs:[],order:i+1,rateType:'hourly',rate:6}));cache()}
+ if(!had&&!S.kids.length){S.center='Wise Kids Center';S.kids=[['Sofia','Martinez','Ana Martinez, Luis Martinez'],['Liam','Johnson','Keisha Johnson'],['Emma','Nguyen','Thao Nguyen'],['Noah','Kowalski','Anna Kowalski'],['Mia','Brown','Jessica Brown'],['Mateo','Garcia','Carmen Garcia']].map((x,i)=>({id:'k'+(i+1),first:x[0],last:x[1],room:i%2?'Ladybugs':'Bumblebees',dob:'',parents:x[2],phone:'',pickups:'',notes:'',docs:[],order:i+1,rateType:'hourly',rate:6}));cache()}
 }
 const isSample=()=>S.kids.some(k=>k.id==='k1'&&k.first==='Sofia')&&S.kids.some(k=>k.id==='k2'&&k.first==='Liam');
 
@@ -1182,9 +1182,10 @@ async function vaultImport(v){if(!v||!v.metas)return{ok:0,bad:0};let ok=0,bad=[]
 const BK2_MAGIC='WKBACKUP2\n',BK2_END='WKBACKUP2END',BK2_CHUNK=4*1048576;
 const BK_EXTRA=['daycare-'+BK_ENV+'-enroll','daycare-'+BK_ENV+'-admin'];
 const REG_DB2='wise-kids-'+BK_ENV+'-reg';
-function regDb2(){return new Promise((ok,no)=>{const r=indexedDB.open(REG_DB2,1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('regs'))d.createObjectStore('regs',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
-async function readRegs(){const d=await regDb2();const v=await new Promise((ok,no)=>{const q=d.transaction('regs').objectStore('regs').getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});d.close();return v}
-async function writeRegs(list){const d=await regDb2();await new Promise((ok,no)=>{const t=d.transaction('regs','readwrite');const s=t.objectStore('regs');for(const r of list)s.put(r);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error('aborted'))});d.close()}
+function regDb2(){return new Promise((ok,no)=>{const r=indexedDB.open(REG_DB2,2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('regs'))d.createObjectStore('regs',{keyPath:'id'});if(!d.objectStoreNames.contains('templates'))d.createObjectStore('templates',{keyPath:'key'});if(!d.objectStoreNames.contains('requests'))d.createObjectStore('requests',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function readStore(st){const d=await regDb2();const v=await new Promise((ok,no)=>{const q=d.transaction(st).objectStore(st).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});d.close();return v}
+const readRegs=()=>readStore('regs');
+async function writeRegs(list,st='regs'){const d=await regDb2();await new Promise((ok,no)=>{const t=d.transaction(st,'readwrite');const s=t.objectStore(st);for(const r of list)s.put(r);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error('aborted'))});d.close()}
 async function makeBackup2(source,onProgress){
  const kp=await idbGet('keys','pw'),kr=await idbGet('keys','rk');if(!kp||!kr)throw new Error('setup');
  const raw=readKeys(BK_KEYS);if(!raw.cache)throw new Error('empty');
@@ -1196,7 +1197,7 @@ async function makeBackup2(source,onProgress){
   for(let i=0,idx=0;i<u.length||idx===0;i+=BK2_CHUNK,idx++){const piece=u.subarray(i,Math.min(u.length,i+BK2_CHUNK));const iv=rnd(12);
    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(m.id+'|'+idx)},dk,piece));
    parts.push(ct);chunks.push({id:m.id,idx,off,len:ct.length,iv:b64(iv)});off+=ct.length;done+=piece.length;if(onProgress)onProgress(done,total);if(u.length===0)break}}
- const body={format:BK_FORMAT,v:2,created:new Date().toISOString(),source,env:BK_ENV,keys:raw,extra,vault:await readVault(),regs,docs:{metas}};
+ const body={format:BK_FORMAT,v:2,created:new Date().toISOString(),source,env:BK_ENV,keys:raw,extra,vault:await readVault(),regs,templates:await readStore('templates'),requests:await readStore('requests'),docs:{metas}};
  const hash=await sha(JSON.stringify(body));
  const c=counts(raw);c.files=metas.length;c.fileBytes=total;c.registrations=regs.length;
  const miv=rnd(12);const mct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:miv,additionalData:enc.encode('manifest')},dk,enc.encode(JSON.stringify({hash,counts:c,body,chunks}))));
@@ -1206,6 +1207,21 @@ async function makeBackup2(source,onProgress){
  const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,header.length);parts.push(header,hl,enc.encode(BK2_END));
  const blob=new Blob(parts,{type:'application/octet-stream'});
  return{blob,out:blob,hash,counts:c,size:blob.size,created:body.created}}
+async function makeChildFile(meta,files){const kp=await idbGet('keys','pw'),kr=await idbGet('keys','rk');if(!kp||!kr)throw new Error('setup');
+ const dk=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);const parts=[enc.encode('WKCHILD1\n')];let off=9;const chunks=[];
+ for(let i=0;i<files.length;i++){const iv=rnd(12);const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('f'+i)},dk,files[i]));parts.push(ct);chunks.push({i,off,len:ct.length,iv:b64(iv),sha:await sha(files[i])});off+=ct.length}
+ meta.format='wise-kids-childfile';meta.chunks=chunks;const miv=rnd(12);const mct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:miv,additionalData:enc.encode('manifest')},dk,enc.encode(JSON.stringify(meta))));parts.push(mct);
+ const wrap=async(x,type)=>{const wiv=rnd(12);const w=await crypto.subtle.wrapKey('raw',dk,x.k,{name:'AES-GCM',iv:wiv});return{type,salt:x.salt,iter:x.iter,iv:b64(wiv),key:b64(w)}};
+ const header=enc.encode(JSON.stringify({format:'wise-kids-childfile',v:1,locks:[await wrap(kp,'password'),await wrap(kr,'recovery')],manifest:{off,len:mct.length,iv:b64(miv)}}));const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,header.length);
+ parts.push(header,hl,enc.encode('WKCHILD1END\n'));const blob=new Blob(parts,{type:'application/octet-stream'});
+ const back=await openChildFile(blob,null,kp.k);if(back.files.length!==files.length)throw new Error('damaged');return blob}
+async function openChildFile(file,secret,storedKek){const n=file.size;if(n<40||dec.decode(await bkSlice(file,0,9))!=='WKCHILD1\n')throw new Error('notbackup');
+ const tail=await bkSlice(file,n-16,16);if(dec.decode(tail.subarray(4))!=='WKCHILD1END\n')throw new Error('damaged');const hl=new DataView(tail.buffer,tail.byteOffset,4).getUint32(0);if(hl<=0||hl>n-16)throw new Error('damaged');
+ let h;try{h=JSON.parse(dec.decode(await bkSlice(file,n-16-hl,hl)))}catch(e){throw new Error('damaged')}
+ let dk=null;for(const l of h.locks){try{const kek=storedKek?(l.type==='password'?storedKek:null):await kekFrom(l.type==='recovery'?normRK(secret):secret,unb64(l.salt),l.iter);if(!kek)continue;dk=await crypto.subtle.unwrapKey('raw',unb64(l.key),kek,{name:'AES-GCM',iv:unb64(l.iv)},{name:'AES-GCM',length:256},false,['decrypt']);break}catch(e){}}
+ if(!dk)throw new Error('password');let meta;try{meta=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(h.manifest.iv),additionalData:enc.encode('manifest')},dk,await bkSlice(file,h.manifest.off,h.manifest.len))))}catch(e){throw new Error('damaged')}
+ const files=[];for(const c of meta.chunks){let pt;try{pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(c.iv),additionalData:enc.encode('f'+c.i)},dk,await bkSlice(file,c.off,c.len)))}catch(e){throw new Error('damaged')}if(await sha(pt)!==c.sha)throw new Error('damaged');files.push(pt)}
+ return{meta,files}}
 const bkSlice=async(f,o,n)=>new Uint8Array(await f.slice(o,o+n).arrayBuffer());
 async function isV2(file){if(!file||file.size<BK2_MAGIC.length)return false;return dec.decode(await bkSlice(file,0,BK2_MAGIC.length))===BK2_MAGIC}
 async function openBackup2(file,secret,storedKek,onProgress){
@@ -1237,7 +1253,7 @@ async function restoreBackup2(p){const metas=p.body.docs.metas;const need=metas.
  try{for(const[role,k]of Object.entries(BK_KEYS)){if(p.body.keys[role]!==undefined)localStorage.setItem(k,p.body.keys[role])}
   for(const[k,v]of Object.entries(p.body.extra||{}))if(BK_EXTRA.includes(k))localStorage.setItem(k,v);
   for(const[k,v]of Object.entries(p.body.vault||{}))await idbPut('snapshots',k,v);
-  if((p.body.regs||[]).length)await writeRegs(p.body.regs);
+  if((p.body.regs||[]).length)await writeRegs(p.body.regs);if((p.body.templates||[]).length)await writeRegs(p.body.templates,'templates');if((p.body.requests||[]).length)await writeRegs(p.body.requests,'requests');
   for(const m of metas){const bytes=await bk2File(p,m.id);if(!bytes||await sha(bytes)!==m.sha256)throw new Error('rollback');await vWrite(m,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))}
  }catch(e){putBack();throw new Error(e.message==='full'?'full':'rollback')}
  VC={};const now=counts(readKeys(BK_KEYS));const all=await vAllMeta();const ids=new Set(all.map(m=>m.id));
@@ -1359,8 +1375,8 @@ if(location.hash==='#backup')render();
 /* ===== bridge for the add-on modules (admin.js, reg.js) ===== */
 window.WK={env:BK_ENV,get S(){return S},save,render,modal,toast,tr,esc,V,kid,putKid,todayKey,dayKey,full,av,
  lang:()=>LANG,langKey:LANG_KEY,mode:()=>mode,addES:o=>Object.assign(ES,o),lib,
- vault:{vSave,vAllMeta,vMeta,vFile,vFileBytes,vWrite,vPutMeta,vSetArchived,vSetStatus,docPreview,docDownload,docPrint,fileToChild,resetCache:()=>{VC={}},DOC_CATS,catName,guessCat,VERR,db:()=>VAULT_DB},
- crypto:{sha,b64,unb64,hex,rnd},fmtSize,bk:{makeBackup,openBackup,restoreBackup,BK_KEYS,storageInfo}};
+ vault:{previewBytes:async(bytes,title)=>{const id='__pv';modal(`<div class="docsheet"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(title||'')}</h3><button type="button" data-act="close">${tr('Close')}</button></div><div id="pdfpages" style="display:grid;gap:12px"><p class="mute">${tr('Loading pages…')}</p></div></div>`);const sh=document.querySelector('#modal .sheet');if(sh)sh.classList.add('docwide');try{await ensurePdf();const pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;const box=$('#pdfpages');box.innerHTML='';for(let i=1;i<=pdf.numPages&&i<=40;i++){const pg=await pdf.getPage(i);const vp=pg.getViewport({scale:1.6});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.cssText='width:100%;border-radius:10px;border:1px solid var(--line);background:#fff';box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}catch(e){}},vSave,vAllMeta,vMeta,vFile,vFileBytes,vWrite,vPutMeta,vSetArchived,vSetStatus,docPreview,docDownload,docPrint,fileToChild,resetCache:()=>{VC={}},DOC_CATS,catName,guessCat,VERR,db:()=>VAULT_DB},
+ crypto:{sha,b64,unb64,hex,rnd},fmtSize,bk:{makeBackup,openBackup,restoreBackup,BK_KEYS,storageInfo,makeChildFile,openChildFile:(f,s)=>openChildFile(f,s)}};
 })();
 </script>
 <style id="theme">
@@ -1444,5 +1460,6 @@ button:active{transform:translateY(2px)}
 <script src="pdffill.js"></script>
 <script src="admin.js"></script>
 <script src="reg.js"></script>
+<script src="phase7.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost'){try{navigator.serviceWorker.register('sw.js')}catch(e){}}</script>
 </body></html>
