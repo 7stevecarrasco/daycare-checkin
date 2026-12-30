@@ -1,8 +1,8 @@
 /* Wise Kids Center (development copy) — keeps the app's own files on the tablet so it opens and shows
    documents without internet. It only stores the app's code, bundled libraries and blank forms.
    Children's records and documents are never sent anywhere and are never handled here. */
-const VERSION='wk-dev-7.0.0';
-const CORE=['./','index.html','reg.js','phase7.js','admin.js','pdffill.js','reg.css','forms/map.json'];
+const VERSION='wk-dev-8.0.1';
+const CORE=['./','index.html','reg.js','phase7.js','phase8.js','admin.js','pdffill.js','reg.css','forms/map.json'];
 const STATIC=['vendor/pdf.min.js','vendor/pdf.worker.min.js','vendor/pdf-lib.min.js','vendor/jspdf.umd.min.js','vendor/mammoth.browser.min.js','vendor/fflate.min.js',
  'forms/cfs428-en.pdf','forms/cfs428-es.pdf','forms/cfs593-en.pdf','forms/cfs593-es.pdf','forms/cfs581-en.pdf','forms/cfs1050-51-en.pdf','forms/cfs1050-51-es.pdf','forms/cfs600-en.pdf','forms/cfs600-3-es.pdf'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(CORE.concat(STATIC))).then(()=>self.skipWaiting()))});

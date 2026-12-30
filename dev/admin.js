@@ -56,11 +56,12 @@ function lock(){const was=ok();until=0;chip();if(was)WK.render()}
 setInterval(()=>{if(until&&Date.now()>until){until=0;chip();WK.render();WK.toast(WK.tr('Administrator access locked.'))}},5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&until){until=0;chip()}});
 
-/* small floating lock button, only while unlocked */
-function chip(){let c=document.getElementById('admchip');
-  if(!ok()){if(c)c.remove();return}
-  if(!c){c=document.createElement('button');c.id='admchip';c.type='button';c.className='admchip';c.onclick=()=>{lock();WK.toast(WK.tr('Administrator access locked.'))};document.body.appendChild(c)}
-  c.innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg> ${WK.esc(WK.tr('Administrator · Lock now'))}`}
+/* lock button, only while unlocked: it sits in the header next to Settings, so it never covers the page */
+function chip(){const tl=document.getElementById('tools');let c=document.getElementById('admchip');
+  if(!ok()||!tl||document.body.classList.contains('parent')){if(c)c.remove();return}
+  if(!c||c.parentNode!==tl){if(c)c.remove();c=document.createElement('button');c.id='admchip';c.type='button';c.className='admchip';c.onclick=()=>{lock();WK.toast(WK.tr('Administrator access locked.'))};tl.appendChild(c)}
+  c.innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg> ${WK.esc(WK.tr('Lock'))}`;c.title=WK.tr('Administrator · Lock now')}
+window.WKAdminChip=()=>chip();
 setInterval(chip,15000);
 
 const ERR=e=>{const m=String(e.message||e);if(m.startsWith('wait:'))return WK.tr('Too many wrong tries. Try again in')+' '+fmtWait(+m.slice(5));if(m.startsWith('wrong:'))return WK.tr('That PIN is not right.')+(+m.slice(6)>0?' '+m.slice(6)+' '+WK.tr('tries left before a pause.'):'');return WK.tr(m)};

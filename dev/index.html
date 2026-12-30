@@ -36,7 +36,7 @@ label{font-weight:700;font-size:14px;display:grid;gap:4px}
 </style>
 <style>.langbtn{background:#fff;color:#2563d9;border:0;border-radius:999px;padding:6px 14px;font:800 14px Nunito,sans-serif;cursor:pointer}html[lang=es] nav a{padding:10px 11px 12px}</style>
 </head><body>
-<div id="devtag" style="position:fixed;left:10px;bottom:10px;z-index:9999;background:#7c3aed;color:#fff;font:800 12px sans-serif;padding:5px 10px;border-radius:999px;pointer-events:none;opacity:.92">DEVELOPMENT · fictional data</div>
+<div id="devtag" style="position:absolute;left:8px;top:4px;z-index:9999;background:#7c3aed;color:#fff;font:800 10px sans-serif;padding:3px 8px;border-radius:999px;pointer-events:none;opacity:.92">DEVELOPMENT · fictional data</div>
 <script>window.addEventListener("error",function(e){if(document.getElementById("oldwarn"))return;var d=document.createElement("div");d.id="oldwarn";d.style.cssText="background:#fde0d8;color:#7a1d0b;padding:14px;font:600 16px sans-serif;border-bottom:3px solid #e2492b";d.textContent="Something went wrong loading the app. Please update this tablet (Settings > General > Software Update) and reload. Details: "+(e.message||"unknown");document.body.insertBefore(d,document.body.firstChild)});</script>
 
 <style>
@@ -254,7 +254,9 @@ const pad2=n=>String(n).padStart(2,'0');
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
 const todayKey=()=>dayKey(Date.now());
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const kid=id=>S.kids.find(k=>k.id===id);
+const kid=id=>S.kids.find(k=>k.id===id)||(S.kidsOff||[]).find(k=>k.id===id);
+/* children who belong in a date range: today's roster plus scheduled/inactive/withdrawn children whose enrollment overlaps it */
+const periodKids=(from,to)=>S.kids.concat(S.kidsOff||[]).filter(k=>(!k.startDate||k.startDate<=to)&&(!k.endDate||k.endDate>=from)&&(S.kids.includes(k)||k.status!=='scheduled'));
 const full=k=>k.first+' '+k.last;
 const list=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 const okPhoto=p=>typeof p==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p);
@@ -273,7 +275,7 @@ function stays(day){const out={},per={};
 const cutLabel=()=>{const[hh,mm]=(S.cutoff||'13:00').split(':').map(Number);return new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
 function cutAt(day){const[y,mo,d]=day.split('-').map(Number),[hh,mm]=(S.cutoff||'13:00').split(':').map(Number);return new Date(y,mo-1,d,hh,mm).getTime()}
 async function autoAbsent(){if(!ready||!db||autoAbsent.busy)return;autoAbsent.busy=true;let n=0;const today=todayKey();
- try{const mark=async day=>{for(const k of S.kids)if(!status(k,day)){await putEvent({id:'a'+day.replace(/-/g,'')+k.id,kid:k.id,name:full(k),type:'absent',t:cutAt(day),by:'Automatic',staff:true,auto:true});n++}};
+ try{const mark=async day=>{for(const k of S.kids)if(!(k.startDate&&day<k.startDate)&&!status(k,day)){await putEvent({id:'a'+day.replace(/-/g,'')+k.id,kid:k.id,name:full(k),type:'absent',t:cutAt(day),by:'Automatic',staff:true,auto:true});n++}};
  for(const d of Object.keys(daysLive))if(d<today&&!S.closed.includes(d)){await mark(d);await putConfig({closed:{[d]:1}})}
  if(Date.now()>=cutAt(today))await mark(today);
  if(n){toast(n+' marked absent automatically');render()}}finally{autoAbsent.busy=false}}
@@ -411,7 +413,7 @@ function groupSheet(){const here=S.kids.filter(k=>{const e=status(k);return e&&e
 
 /* ===== 3. BILLING ===== */
 S.pay=S.pay||[];
-const RATE_LABEL={hourly:'per hour',daily:'per day attended',weekly:'per week attended'};
+const RATE_LABEL={hourly:'per hour',daily:'per day attended',weekly:'per week attended',monthly:'per month'};
 const famKey=k=>{const p=list(k.parents).map(x=>x.toLowerCase()).sort().join('|');return p||'kid:'+k.id};
 const closeAt=d=>{const[y,m,dd]=d.split('-').map(Number),[hh,mm]=(S.closeTime||'18:00').split(':').map(Number);return new Date(y,m-1,dd,hh,mm).getTime()};
 function kidDay(id,d){const ev=S.log.filter(e=>e.kid===id&&dayKey(e.t)===d&&e.type!=='absent').sort((a,b)=>a.t-b.t);let ms=0,open=null,late=0,lateN=0;
@@ -419,12 +421,13 @@ function kidDay(id,d){const ev=S.log.filter(e=>e.kid===id&&dayKey(e.t)===d&&e.ty
  return{ms,attended:ev.some(e=>e.type==='in'),late,lateN}}
 function charges(k,from,to){const days=daysBetween(from,to);let ms=0,att=0,late=0,lateN=0,lateFee=0;const weeks=new Set();
  const unit=Math.max(1,+S.lateMin||1),amt=+S.lateAmt||0;
- for(const d of days){const x=kidDay(k.id,d);ms+=x.ms;if(x.attended){att++;weeks.add(mondayOf(d))}late+=x.late;lateN+=x.lateN;if(x.late)lateFee+=(window.WKLateFee?WKLateFee(x.late,d,unit,amt):Math.ceil(x.late/unit)*amt)}
+ for(const d of days){if(k.billingFrom&&d<k.billingFrom)continue;const x=kidDay(k.id,d);ms+=x.ms;if(x.attended){att++;weeks.add(mondayOf(d))}late+=x.late;lateN+=x.lateN;if(x.late)lateFee+=(window.WKLateFee?WKLateFee(x.late,d,unit,amt):Math.ceil(x.late/unit)*amt)}
  const rate=+k.rate||0,hours=Math.round(ms/36e3)/100;
  if(isCcap(k)){const fullMonth=from.endsWith('-01')&&to===monthRange(monthOf(from)).to;const care=fullMonth?+k.copay||0:0;
   return{hours,att,weeks:weeks.size,care:Math.round(care*100)/100,late,lateN,lateFee:Math.round(lateFee*100)/100,qty:fullMonth?'CCAP co-pay':'co-pay billed monthly',rate:+k.copay||0,ccap:true}}
- const care=k.rateType==='hourly'?hours*rate:k.rateType==='daily'?att*rate:k.rateType==='weekly'?weeks.size*rate:0;
- const qty=k.rateType==='hourly'?hours.toFixed(2)+' h':k.rateType==='daily'?att+' day'+(att===1?'':'s'):k.rateType==='weekly'?weeks.size+' week'+(weeks.size===1?'':'s'):'';
+ const months=k.rateType==='monthly'?days.filter(d=>d.endsWith('-01')&&(!k.billingFrom||d>=k.billingFrom)&&(!k.endDate||d<=k.endDate)).length:0;
+ const care=k.rateType==='hourly'?hours*rate:k.rateType==='daily'?att*rate:k.rateType==='weekly'?weeks.size*rate:k.rateType==='monthly'?months*rate:0;
+ const qty=k.rateType==='hourly'?hours.toFixed(2)+' h':k.rateType==='daily'?att+' day'+(att===1?'':'s'):k.rateType==='weekly'?weeks.size+' week'+(weeks.size===1?'':'s'):k.rateType==='monthly'?months+' month'+(months===1?'':'s'):'';
  return{hours,att,weeks:weeks.size,care:Math.round(care*100)/100,late,lateN,lateFee:Math.round(lateFee*100)/100,qty,rate}}
 let BP={p:'thisweek'};
 function period(){const t=todayKey();if(BP.p==='custom')return{from:BP.from||t,to:BP.to||t,name:shortDay(BP.from||t)+' – '+shortDay(BP.to||t)};
@@ -433,12 +436,13 @@ function period(){const t=todayKey();if(BP.p==='custom')return{from:BP.from||t,t
  const[y,m]=t.split('-').map(Number);const mo=BP.p==='lastmonth'?new Date(y,m-2,1,12):new Date(y,m-1,1,12);
  const from=dayKey(mo.getTime()),to=dayKey(new Date(mo.getFullYear(),mo.getMonth()+1,0,12).getTime());
  return{from,to,name:mo.toLocaleDateString([],{month:'long',year:'numeric'})}}
-function families(){const F={};for(const k of S.kids){const key=famKey(k);(F[key]=F[key]||{key,name:k.parents||full(k),kids:[]}).kids.push(k)}return Object.values(F).sort((a,b)=>a.name.localeCompare(b.name))}
+function families(P){const F={};for(const k of (P?periodKids(P.from,P.to):S.kids)){const key=famKey(k);(F[key]=F[key]||{key,name:k.parents||full(k),kids:[]}).kids.push(k)}return Object.values(F).sort((a,b)=>a.name.localeCompare(b.name))}
 function famBill(f,P){const rows=f.kids.map(k=>({k,...charges(k,P.from,P.to)}));const care=rows.reduce((s,r)=>s+r.care,0),late=rows.reduce((s,r)=>s+r.lateFee,0);
  const pays=S.pay.filter(p=>!p.removed&&p.fam===f.key&&p.date>=P.from&&p.date<=P.to).sort((a,b)=>a.date.localeCompare(b.date));const paid=pays.reduce((s,p)=>s+(+p.amount||0),0);
- return{rows,care,late,total:Math.round((care+late)*100)/100,paid:Math.round(paid*100)/100,due:Math.round((care+late-paid)*100)/100,pays}}
+ const ids=new Set(f.kids.map(k=>k.id)),fees=(S.fees||[]).filter(x=>!x.removed&&ids.has(x.kid)&&x.date>=P.from&&x.date<=P.to),fee=Math.round(fees.reduce((s,x)=>s+(+x.amount||0),0)*100)/100;
+ return{rows,care,late,fees,fee,total:Math.round((care+late+fee)*100)/100,paid:Math.round(paid*100)/100,due:Math.round((care+late+fee-paid)*100)/100,pays}}
 const triedDays=new Set();async function loadRange(from,to){if(!db)return;const need=daysBetween(from,to).filter(d=>dayIndex.includes(d)&&!daysLive[d]&&!daysOld[d]&&!triedDays.has(d));need.forEach(d=>triedDays.add(d));for(const d of need)await loadDay(d)}
-V.billing=()=>{const P=period();loadRange(P.from,P.to);const fams=families();const bills=fams.map(f=>({f,b:famBill(f,P)}));
+V.billing=()=>{const P=period();loadRange(P.from,P.to);const fams=families(P);const bills=fams.map(f=>({f,b:famBill(f,P)}));
  const T=bills.reduce((s,x)=>({t:s.t+x.b.total,p:s.p+x.b.paid,d:s.d+x.b.due}),{t:0,p:0,d:0});const noRate=S.kids.filter(k=>!isCcap(k)&&(!k.rateType||!(+k.rate)));
  const pc=(v,l)=>`<button type="button" data-act="bper" data-v="${v}" class="${BP.p===v?'on':''}">${l}</button>`;
  return `<div class="head"><h2>Billing</h2><div class="row"><button data-act="bxls">Download for Excel</button></div></div>
@@ -448,11 +452,11 @@ V.billing=()=>{const P=period();loadRange(P.from,P.to);const fams=families();con
  <p class="mute" style="margin:8px 0 16px">Late pick-up: ${money(S.lateAmt||0)} for every ${esc(S.lateMin||1)} minute${(+S.lateMin||1)===1?'':'s'} after ${esc(closeLabel())}. Change it in Settings.</p>
  ${noRate.length?`<div class="banner"><span>${noRate.length} child${noRate.length===1?' has':'ren have'} no rate yet: ${esc(noRate.map(k=>k.first).join(', '))}</span><button class="btn-blue" data-act="edit" data-id="${noRate[0].id}">Set ${esc(noRate[0].first)}'s rate</button></div>`:''}
  <div class="fams">${bills.map(({f,b})=>`<div class="panel"><div class="head" style="margin:0"><h3>${esc(f.name)}</h3><b class="${b.due>0.004?'owe':'paid'}" style="font-size:20px">${b.due>0.004?money(b.due)+' owed':b.total>0?'Paid in full':'Nothing billed'}</b></div>
- <table class="stack"><thead><tr><th>Child</th><th>Rate</th><th>Attended</th><th>Care</th><th>Late pick-ups</th><th>Total</th></tr></thead><tbody>${b.rows.map(r=>`<tr><td><b>${esc(full(r.k))}</b></td><td>${r.ccap?'CCAP · co-pay '+money(r.k.copay||0)+'/month':r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType]:'<span class="mute">No rate</span>'}</td><td>${r.att} day${r.att===1?'':'s'} · ${r.hours.toFixed(2)} h</td><td>${money(r.care)}${r.qty?`<br><span class="mute" style="font-size:13px">${esc(r.qty)}</span>`:''}</td><td>${r.lateN?`${r.lateN}× · ${r.late} min · ${money(r.lateFee)}`:'—'}</td><td><b>${money(r.care+r.lateFee)}</b></td></tr>`).join('')}</tbody></table>
+ <table class="stack"><thead><tr><th>Child</th><th>Rate</th><th>Attended</th><th>Care</th><th>Late pick-ups</th><th>Total</th></tr></thead><tbody>${b.rows.map(r=>`<tr><td><b>${esc(full(r.k))}</b></td><td>${r.ccap?'CCAP · co-pay '+money(r.k.copay||0)+'/month':r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType]:'<span class="mute">No rate</span>'}</td><td>${r.att} day${r.att===1?'':'s'} · ${r.hours.toFixed(2)} h</td><td>${money(r.care)}${r.qty?`<br><span class="mute" style="font-size:13px">${esc(r.qty)}</span>`:''}</td><td>${r.lateN?`${r.lateN}× · ${r.late} min · ${money(r.lateFee)}`:'—'}</td><td><b>${money(r.care+r.lateFee)}</b></td></tr>`).join('')}${(b.fees||[]).map(x=>`<tr><td><b>${esc(full(kid(x.kid)||{first:'',last:''}))}</b></td><td colspan="4">${esc(x.label)} · ${esc(shortDay(x.date))}</td><td><b>${money(x.amount)}</b></td></tr>`).join('')}</tbody></table>
  ${b.pays.length?`<div class="pays">${b.pays.map(p=>`<span>Paid ${money(p.amount)} on ${esc(shortDay(p.date))}${p.method?' · '+esc(p.method):''}${p.note?' · '+esc(p.note):''} <button class="btn-red" data-act="paydel" data-v="${esc(p.id)}" aria-label="Remove payment" style="min-height:32px;padding:0 10px">✕</button></span>`).join('')}</div>`:''}
  <div class="row"><span style="flex:2;align-self:center">Billed <b>${money(b.total)}</b> · Paid <b>${money(b.paid)}</b></span><button data-act="payadd" data-v="${esc(f.key)}">Record payment</button><button class="btn-blue" data-act="binv" data-v="${esc(f.key)}">Invoice (PDF)</button></div></div>`).join('')||emptyKids()}</div>`};
 const closeLabel=()=>{const[hh,mm]=(S.closeTime||'18:00').split(':').map(Number);return new Date(2000,0,1,hh,mm).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
-function paySheet(key){const f=families().find(x=>x.key===key);if(!f)return;
+function paySheet(key){const f=families(period()).find(x=>x.key===key);if(!f)return;
  modal(`<h3>Record a payment</h3><p class="mute" style="margin:0">${esc(f.name)}</p><form id="pf" class="form">
  <label>Amount ($)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
  <label>Date<input name="date" type="date" value="${todayKey()}" required></label>
@@ -468,7 +472,7 @@ function billCsv(P){const rows=[['Period','Family','Child','Rate / co-pay','Rate
   rows.push([P.name,f.name,'FAMILY TOTAL','','','','',b.care.toFixed(2),'','',b.late.toFixed(2),b.total.toFixed(2)]);rows.push([P.name,f.name,'PAID','','','','','','','','',b.paid.toFixed(2)]);rows.push([P.name,f.name,'STILL OWED','','','','','','','','',b.due.toFixed(2)]);
   for(const p of b.pays)pr.push([f.name,p.date,(+p.amount).toFixed(2),p.method||'',p.note||''])}
  return '\ufeff'+rows.concat([[]],pr).map(r=>r.map(csvCell).join(',')).join('\r\n')}
-async function invoicePdf(key,P){const f=families().find(x=>x.key===key);const b=famBill(f,P);
+async function invoicePdf(key,P){const f=families(P).find(x=>x.key===key);const b=famBill(f,P);
  await lib('vendor/jspdf.umd.min.js');const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'});
  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(S.center,48,60);doc.setFontSize(13);doc.text('INVOICE',564,60,{align:'right'});
  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text('Bill to: '+f.name,48,92);doc.text('Period: '+P.name+'  ('+shortDay(P.from)+' – '+shortDay(P.to)+')',48,110);doc.text('Date: '+prettyDay(todayKey()),564,92,{align:'right'});
@@ -476,6 +480,7 @@ async function invoicePdf(key,P){const f=families().find(x=>x.key===key);const b
  ['Child','Attended','Rate','Late fees','Amount'].forEach((t,i)=>doc.text(t,X[i],y,i===4?{align:'right'}:undefined));y+=26;doc.setFont('helvetica','normal');doc.setFontSize(11);
  for(const r of b.rows){doc.text(full(r.k),X[0],y);doc.text(r.ccap?r.att+' day'+(r.att===1?'':'s'):r.qty||(r.att+' days'),X[1],y);doc.text(r.ccap?'CCAP co-pay':r.k.rateType&&r.rate?money(r.rate)+' '+RATE_LABEL[r.k.rateType].replace(' attended',''):'—',X[2],y);
   doc.text(r.lateN?money(r.lateFee)+' ('+r.lateN+'x, '+r.late+' min)':'—',X[3],y);doc.text(money(r.care+r.lateFee),X[4],y,{align:'right'});doc.setDrawColor(220);doc.line(40,y+8,572,y+8);y+=26}
+ for(const x of b.fees||[]){const k=kid(x.kid);doc.text(k?full(k):'',X[0],y);doc.text(x.label+' ('+shortDay(x.date)+')',X[1],y);doc.text(money(x.amount),X[4],y,{align:'right'});doc.setDrawColor(220);doc.line(40,y+8,572,y+8);y+=26}
  y+=6;const line=(l,v,bold)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.text(l,430,y);doc.text(v,564,y,{align:'right'});y+=20};
  line('Total charges',money(b.total));for(const p of b.pays)line('Payment '+shortDay(p.date)+(p.method?' ('+p.method+')':''),'-'+money(p.amount));line('Amount due',money(b.due),1);
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(110);doc.text('Late pick-up policy: '+money(S.lateAmt||0)+' for every '+(S.lateMin||1)+' minute(s) after '+closeLabel()+'.',48,y+24);doc.text('Thank you!',48,y+40);
@@ -489,13 +494,13 @@ const isWeekday=d=>{const[y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-
 let CP={m:monthOf(todayKey())};
 function ccapMonth(k,m){const R0=monthRange(m),days=daysBetween(R0.from,R0.to);const att=[],abs=[];let ms=0;
  for(const d of days){const x=kidDay(k.id,d);ms+=x.ms;if(x.attended)att.push(d);else if(S.log.some(e=>e.kid===k.id&&e.type==='absent'&&dayKey(e.t)===d))abs.push(d)}
- const last=R0.to<todayKey()?R0.to:todayKey();const st=k.enr&&/^\d{4}-\d{2}-\d{2}$/.test(k.enr.start||'')&&k.enr.start>R0.from?k.enr.start:R0.from;const wk=last>=st?daysBetween(st,last).filter(isWeekday).length:0;const notYet=st>last;
+ const last=R0.to<todayKey()?R0.to:todayKey();const st0=k.startDate||(k.enr&&k.enr.start)||'';const st=/^\d{4}-\d{2}-\d{2}$/.test(st0)&&st0>R0.from?st0:R0.from;const wk=last>=st?daysBetween(st,last).filter(isWeekday).length:0;const notYet=st>last;
  const approved=Math.max(1,Math.min(5,+k.ccapDays||5));const expected=Math.round(wk*approved/5);
  const pct=expected?Math.round(att.length/expected*100):null;
  const est=Math.max(0,Math.round((att.length*(+k.ccapRate||0)-(+k.copay||0))*100)/100);
  const checks=S.pay.filter(p=>!p.removed&&p.payer==='state'&&p.kid===k.id&&p.month===m);const got=checks.reduce((s,p)=>s+(+p.amount||0),0);
  return{att,abs,hours:Math.round(ms/36e3)/100,expected,pct,est,notYet,checks,got:Math.round(got*100)/100,complete:R0.to<todayKey()}}
-V.ccap=()=>{const kids=S.kids.filter(isCcap);const R0=monthRange(CP.m);loadRange(R0.from,R0.to);
+V.ccap=()=>{const R0=monthRange(CP.m);const kids=periodKids(R0.from,R0.to).filter(isCcap);loadRange(R0.from,R0.to);
  const opts=[0,1,2,3,4,5].map(i=>{const[y,m]=monthOf(todayKey()).split('-').map(Number);const d=new Date(y,m-1-i,1,12);const v=d.getFullYear()+'-'+pad2(d.getMonth()+1);return `<option value="${v}" ${v===CP.m?'selected':''}>${d.toLocaleDateString([],{month:'long',year:'numeric'})}</option>`}).join('');
  return `<div class="head"><h2>CCAP (state assistance)</h2><div class="row"><select id="cpm" style="max-width:220px" aria-label="Month">${opts}</select>${kids.length?'<button data-act="cxls">Download for Excel</button>':''}</div></div>
  <p class="mute" style="margin-top:-8px">Use these numbers to fill in each child's monthly Child Care Certificate. Parents still sign the state's certificate themselves. Keep attendance records for 5 years.</p>
@@ -528,7 +533,7 @@ async function ccapPdf(k,m){const R0=monthRange(m),c=ccapMonth(k,m);
  doc.setTextColor(0);doc.setFontSize(10);y+=40;doc.text('Parent signature: ______________________________   Date: __________',40,y);y+=28;doc.text('Provider signature: ____________________________   Date: __________',40,y);
  return doc.output('blob')}
 function ccapCsv(m){const R0=monthRange(m);const rows=[['Month','Child','Case #','Approved days/week','Days attended','Expected days','Attendance %','Absent days','Hours','State daily rate','Co-pay','Estimated state payment','State checks received','Dates attended']];
- for(const k of S.kids.filter(isCcap)){const c=ccapMonth(k,m);rows.push([R0.name,full(k),k.caseNo||'',+k.ccapDays||5,c.att.length,c.expected,c.pct??'',c.abs.length,c.hours.toFixed(2),(+k.ccapRate||0).toFixed(2),(+k.copay||0).toFixed(2),c.est.toFixed(2),c.got.toFixed(2),c.att.join(' ')])}
+ for(const k of periodKids(R0.from,R0.to).filter(isCcap)){const c=ccapMonth(k,m);rows.push([R0.name,full(k),k.caseNo||'',+k.ccapDays||5,c.att.length,c.expected,c.pct??'',c.abs.length,c.hours.toFixed(2),(+k.ccapRate||0).toFixed(2),(+k.copay||0).toFixed(2),c.est.toFixed(2),c.got.toFixed(2),c.att.join(' ')])}
  return '\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
 
 /* ===== ENROLLMENT IMPORT ===== */
@@ -740,7 +745,7 @@ function render(){
  document.body.classList.toggle('parent',mode==='parent');
  if(mode==='parent'&&h!=='checkin'){h='checkin';try{history.replaceState(null,'','#checkin')}catch(e){}}
  let tl=$('#tools');if(!tl){tl=document.createElement('div');tl.id='tools';tl.className='tools';$('.brand').appendChild(tl)}
- tl.innerHTML=mode==='parent'?'<button data-act="login">Teacher login</button>':`<button data-act="settings">Settings</button><button data-act="lock">${S.tcode?'Switch to parent side':'Set up parent side'}</button>`;
+ tl.innerHTML=mode==='parent'?'<button data-act="login">Teacher login</button>':`<button data-act="settings">Settings</button><button data-act="lock">${S.tcode?'Switch to parent side':'Set up parent side'}</button>`;if(window.WKAdminChip)WKAdminChip(tl);
  const name=h.startsWith('kid-')?'kids':h;
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+name));
  $('#cname').textContent=S.center;
@@ -766,7 +771,7 @@ function kioskSheet(){const k=kid(K.id),e=status(k);setTimeout(sigInit,0);
  if(!K.type)return modal(`<div class="who">${av(k)}<div><h3>${esc(full(k))}</h3><span class="st ${stLabel(e)[0]}">${esc(stLabel(e)[1])}</span></div></div>
  ${(()=>{const hr=new Date().getHours(),both=hr>=19||hr<1,isIn=!!e&&e.type==='in',sIn=both||!isIn,sOut=both||isIn;return `<div class="choice ${sIn&&sOut?'':'one'}">${sIn?'<button class="btn-go" data-act="ktype" data-v="in">Check in</button>':''}${sOut?'<button class="btn-blue" data-act="ktype" data-v="out">Check out</button>':''}</div>`})()}
  <div class="row">${mode==='teacher'&&!e?`<button data-act="absent" data-id="${k.id}">Mark absent today</button>`:''}${mode==='teacher'?`<button data-act="rep" data-id="${k.id}">Daily report</button><button data-act="open" data-id="${k.id}">Open file</button>`:''}<button data-act="close">Cancel</button></div>`);
- modal(`<div class="who">${av(k)}<h3>${esc(full(k))}</h3></div>
+ modal(`<div class="who">${av(k)}<h3>${esc(full(k))}</h3></div>${K.type==='out'&&mode==='teacher'&&window.WK8?WK8.pickupNote(k):''}
  <div class="seg" style="grid-template-columns:1fr"><button class="on" tabindex="-1" style="pointer-events:none">${K.type==='in'?'Checking in (drop off)':'Checking out (pick up)'}</button></div>
  <div><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><b>Sign here with your finger</b><button data-act="sigclr" style="flex:none">Clear</button></div>
  <div class="sigbox"><div class="x"></div><span>✍ Signature</span><canvas id="sigc"></canvas></div></div>
@@ -878,7 +883,7 @@ document.addEventListener('click',async ev=>{
  if(a==='payadd')paySheet(b.dataset.v);
  if(a==='paydel'){if(b.dataset.sure){const p=S.pay.find(x=>x.id===b.dataset.v);if(p)putPay({...p,removed:true})}else{b.dataset.sure=1;b.textContent='Remove?'}}
  if(a==='bxls'){const P=period();await loadRange(P.from,P.to);await offer(`Billing ${P.from} to ${P.to}.csv`,billCsv(P),null)}
- if(a==='binv'){const P=period();await loadRange(P.from,P.to);b.disabled=true;try{const f=families().find(x=>x.key===b.dataset.v);await offer(`Invoice ${f.name.replace(/[^A-Za-z0-9 ]+/g,' ').trim()} ${P.from}.pdf`,await invoicePdf(b.dataset.v,P),null)}catch(e){toast("Couldn't make the invoice")}b.disabled=false}
+ if(a==='binv'){const P=period();await loadRange(P.from,P.to);b.disabled=true;try{const f=families(period()).find(x=>x.key===b.dataset.v);await offer(`Invoice ${f.name.replace(/[^A-Za-z0-9 ]+/g,' ').trim()} ${P.from}.pdf`,await invoicePdf(b.dataset.v,P),null)}catch(e){toast("Couldn't make the invoice")}b.disabled=false}
  if(a==='xadd')paperSheet(id);
  if(a==='stchk')stateCheckSheet(id);
  if(a==='cpdf'){const k=kid(id);b.disabled=true;try{await offer(`CCAP ${full(k)} ${CP.m}.pdf`,await ccapPdf(k,CP.m),null)}catch(e){toast("Couldn't make the PDF")}b.disabled=false}
@@ -1055,7 +1060,17 @@ async function openBackup(text,secret){let f;try{f=JSON.parse(text)}catch(e){thr
  const c2=counts(p.body.keys);if(p.counts.files!=null){const dd=p.body.docs;c2.files=dd?dd.metas.length:0;c2.fileBytes=dd?dd.metas.reduce((s,m)=>s+m.size,0):0;if(dd)for(const m of dd.metas)if(!dd.files[m.id])throw new Error('damaged')}if(JSON.stringify(c2)!==JSON.stringify(p.counts))throw new Error('damaged');
  return p}
 /* --- restore: never without a safety copy, never without a yes --- */
-async function restoreBackup(p){
+/* fictional-data safeguard: the live app refuses anything made in development or marked fictional */
+function fictionalGate(body,target=BK_ENV){if(target!=='live')return [];const out=[];if(!body)return out;
+ if(body.env&&body.env!=='live')out.push('made in the '+body.env+' copy');
+ let cache=null;try{cache=JSON.parse((body.keys||{})['daycare-cache-v2']||(body.keys||{})[BK_KEYS.cache]||'null')}catch(e){}
+ const kids=cache?[...(cache.kids||[]),...(cache.kidsOff||[])]:[];if(kids.some(k=>k.fictional))out.push('fictional children');
+ if((body.regs||[]).some(r=>r.fictional))out.push('fictional registrations');
+ if((body.templates||[]).some(t=>t.fictional||(t.versions||[]).some(v=>v.fictional)))out.push('fictional templates');
+ if(cache&&(cache.fees||[]).some(f=>f.fictional))out.push('test charges');
+ try{const s=JSON.parse((body.extra||{})['daycare-'+(body.env||'dev')+'-enroll']||'null');if(s&&s.test)out.push('test fee settings')}catch(e){}
+ return out}
+async function restoreBackup(p){if(fictionalGate(p).length)throw new Error('fictional');
  const D=p.body.docs;if(D){for(const m of D.metas){const s=D.files[m.id];if(!s||await sha(unb64(s))!==m.sha256)throw new Error('damaged')}
   try{const e=await navigator.storage.estimate();const need=D.metas.reduce((s,m)=>s+m.size,0);if(e.quota&&e.quota-e.usage<need*1.2)throw new Error('full')}catch(x){if(x.message==='full')throw x}}
  const before=readKeys(BK_KEYS);const snapKey='pre-restore-'+Date.now();
@@ -1180,7 +1195,7 @@ async function vaultImport(v){if(!v||!v.metas)return{ok:0,bad:0};let ok=0,bad=[]
    the end lists the records, registrations, document details and where each piece sits.
    Layout: "WKBACKUP2\n" · pieces… · manifest · header JSON · header length (4 bytes) · "WKBACKUP2END" */
 const BK2_MAGIC='WKBACKUP2\n',BK2_END='WKBACKUP2END',BK2_CHUNK=4*1048576;
-const BK_EXTRA=['daycare-'+BK_ENV+'-enroll','daycare-'+BK_ENV+'-admin'];
+const BK_EXTRA=['daycare-'+BK_ENV+'-enroll','daycare-'+BK_ENV+'-admin','daycare-'+BK_ENV+'-activity'];
 const REG_DB2='wise-kids-'+BK_ENV+'-reg';
 function regDb2(){return new Promise((ok,no)=>{const r=indexedDB.open(REG_DB2,2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('regs'))d.createObjectStore('regs',{keyPath:'id'});if(!d.objectStoreNames.contains('templates'))d.createObjectStore('templates',{keyPath:'key'});if(!d.objectStoreNames.contains('requests'))d.createObjectStore('requests',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function readStore(st){const d=await regDb2();const v=await new Promise((ok,no)=>{const q=d.transaction(st).objectStore(st).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});d.close();return v}
@@ -1245,7 +1260,7 @@ async function openBackup2(file,secret,storedKek,onProgress){
 async function bk2File(p,id){const list=p.chunks.filter(c=>c.id===id).sort((a,b)=>a.idx-b.idx);if(!list.length)return null;
  const out=[];let size=0;for(const c of list){if(c.off+c.len>p.file.size)throw new Error('damaged');let pt;try{pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(c.iv),additionalData:enc.encode(id+'|'+c.idx)},p.dk,await bkSlice(p.file,c.off,c.len)))}catch(e){throw new Error('damaged')}out.push(pt);size+=pt.length}
  const all=new Uint8Array(size);let o=0;for(const x of out){all.set(x,o);o+=x.length}return all}
-async function restoreBackup2(p){const metas=p.body.docs.metas;const need=metas.reduce((s,m)=>s+m.size,0)+JSON.stringify(p.body.regs||[]).length;
+async function restoreBackup2(p){if(fictionalGate(p.body).length)throw new Error('fictional');const metas=p.body.docs.metas;const need=metas.reduce((s,m)=>s+m.size,0)+JSON.stringify(p.body.regs||[]).length;
  try{const e=await navigator.storage.estimate();if(e.quota&&e.quota-e.usage<need*1.2)throw new Error('full')}catch(x){if(x.message==='full')throw x}
  const before=readKeys(BK_KEYS);const beforeExtra={};for(const k of BK_EXTRA)beforeExtra[k]=localStorage.getItem(k);const snapKey='pre-restore-'+Date.now();
  await idbPut('snapshots',snapKey,{at:Date.now(),keys:before,extra:beforeExtra});
@@ -1265,7 +1280,7 @@ async function restoreBackup2(p){const metas=p.body.docs.metas;const need=metas.
 window.__bkDue=()=>BKM.setup&&bkDue();
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bkgo]');if(!b)return;modal('');location.hash='backup'});
 let BKS={info:null,file:null,fileName:'',checked:null,err:'',busy:'',rk:''};
-const BK_ERR={setup:'Create your backup password first.',empty:'There are no records on this tablet to back up yet.',notbackup:'That file is not a Wise Kids backup.',password:'That password or recovery key does not open this backup.',damaged:'This backup file is damaged, incomplete or was changed. Do not use it.',rollback:'The restore did not match the backup, so nothing was changed.',full:'There is not enough free space on this tablet to restore this backup. Nothing was changed.',nosnap:'There is no safety copy to go back to.'};
+const BK_ERR={setup:'Create your backup password first.',empty:'There are no records on this tablet to back up yet.',notbackup:'That file is not a Wise Kids backup.',password:'That password or recovery key does not open this backup.',damaged:'This backup file is damaged, incomplete or was changed. Do not use it.',rollback:'The restore did not match the backup, so nothing was changed.',full:'There is not enough free space on this tablet to restore this backup. Nothing was changed.',nosnap:'There is no safety copy to go back to.',fictional:'This backup comes from the development copy or holds fictional test records, so the live app will not restore it. Nothing was changed.'};
 const bkCountRows=c=>`<div class="btot bkt"><div><span>Children</span><b>${c.children}</b></div><div><span>Check-ins and outs</span><b>${c.checkins}</b></div><div><span>Signatures</span><b>${c.signatures}</b></div><div><span>Payments</span><b>${c.payments}</b></div><div><span>CCAP children</span><b>${c.ccap}</b></div><div><span>Daily report notes</span><b>${c.reports}</b></div>${c.files!=null?`<div><span>Stored documents</span><b>${c.files}</b></div>`:''}${c.registrations!=null?`<div><span>Registrations</span><b>${c.registrations}</b></div>`:''}</div>`;
 V.backup=()=>{const c=counts(readKeys(BK_KEYS));const last=(BKM.hist||[]).find(h=>h.ok);const I=BKS.info;
  if(!I)storageInfo().then(x=>{BKS.info=x;if(location.hash==='#backup')render()});
@@ -1286,7 +1301,7 @@ V.backup=()=>{const c=counts(readKeys(BK_KEYS));const last=(BKM.hist||[]).find(h
  <section class="panel bkp"><h3>On this tablet now</h3>${bkCountRows(c)}
   <div class="bkrow"><span>Last successful backup</span><b>${last?esc(new Date(last.at).toLocaleString()):'Never'}</b></div>
   <div class="bkrow"><span>Last backup file size</span><b>${last?fmtSize(last.size):'—'}</b></div>
-  <div class="bkrow"><span>Records use</span><b>${I?fmtSize(I.ls):'…'} of about 5 MB</b></div>
+  <div class="bkrow"><span>Records use</span><b>${I?fmtSize(I.ls):'…'} <span>of about 5 MB</span></b></div>
   <div class="bkrow"><span>Browser storage used</span><b>${I&&I.usage!=null?fmtSize(I.usage)+(I.quota?' of '+fmtSize(I.quota):''):'…'}</b></div>
   <div class="bkrow"><span>Protected from automatic clean-up</span><b>${I?(I.persisted?'Yes':'No'):'…'}</b></div>
   ${I&&!I.persisted?`<div class="row"><button type="button" data-bk="persist">Ask the browser to keep this data</button></div>`:''}
@@ -1376,7 +1391,7 @@ if(location.hash==='#backup')render();
 window.WK={env:BK_ENV,get S(){return S},save,render,modal,toast,tr,esc,V,kid,putKid,todayKey,dayKey,full,av,
  lang:()=>LANG,langKey:LANG_KEY,mode:()=>mode,addES:o=>Object.assign(ES,o),lib,
  vault:{previewBytes:async(bytes,title)=>{const id='__pv';modal(`<div class="docsheet"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(title||'')}</h3><button type="button" data-act="close">${tr('Close')}</button></div><div id="pdfpages" style="display:grid;gap:12px"><p class="mute">${tr('Loading pages…')}</p></div></div>`);const sh=document.querySelector('#modal .sheet');if(sh)sh.classList.add('docwide');try{await ensurePdf();const pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;const box=$('#pdfpages');box.innerHTML='';for(let i=1;i<=pdf.numPages&&i<=40;i++){const pg=await pdf.getPage(i);const vp=pg.getViewport({scale:1.6});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.cssText='width:100%;border-radius:10px;border:1px solid var(--line);background:#fff';box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}catch(e){}},vSave,vAllMeta,vMeta,vFile,vFileBytes,vWrite,vPutMeta,vSetArchived,vSetStatus,docPreview,docDownload,docPrint,fileToChild,resetCache:()=>{VC={}},DOC_CATS,catName,guessCat,VERR,db:()=>VAULT_DB},
- crypto:{sha,b64,unb64,hex,rnd},fmtSize,bk:{makeBackup,openBackup,restoreBackup,BK_KEYS,storageInfo,makeChildFile,openChildFile:(f,s)=>openChildFile(f,s)}};
+ crypto:{sha,b64,unb64,hex,rnd},fmtSize,fictionalGate,bills:P=>families(P).map(f=>{const b=famBill(f,P);return{family:f.name,kids:f.kids.map(k=>k.first),rows:b.rows.map(r=>({child:r.k.first,att:r.att,qty:r.qty,care:r.care,late:r.late,lateFee:r.lateFee})),fees:b.fees.map(x=>({child:(kid(x.kid)||{}).first,label:x.label,amount:x.amount,date:x.date})),total:b.total}}),ccapMonth:(id,m)=>{const k=kid(id);return k?ccapMonth(k,m):null},bk:{makeBackup,openBackup,restoreBackup,BK_KEYS,storageInfo,makeChildFile,openChildFile:(f,s)=>openChildFile(f,s)}};
 })();
 </script>
 <style id="theme">
@@ -1461,5 +1476,6 @@ button:active{transform:translateY(2px)}
 <script src="admin.js"></script>
 <script src="reg.js"></script>
 <script src="phase7.js"></script>
+<script src="phase8.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost'){try{navigator.serviceWorker.register('sw.js')}catch(e){}}</script>
 </body></html>

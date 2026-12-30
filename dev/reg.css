@@ -79,7 +79,7 @@ body.regmode #langbtn{display:none}
 .admhead{display:flex;gap:14px;align-items:center}.admhead h3{margin:0}
 .admerr{color:var(--red);font-weight:700;margin:0;min-height:1em}
 .admrec{display:block;font:700 24px ui-monospace,monospace;letter-spacing:2px;background:#fffaf0;border:2px dashed #e0a800;border-radius:14px;padding:14px;text-align:center;margin:10px 0}
-.admchip{position:fixed;right:12px;bottom:12px;z-index:9998;display:flex;gap:6px;align-items:center;background:#1c2333;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;min-height:40px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tools .admchip{display:inline-flex;gap:6px;align-items:center;background:#1c2333!important;color:#fff!important;border-color:#1c2333!important}
 @media print{.top,#nav,.regbar,.admchip,#devtag,.head .row{display:none!important}.panel{border:0}}
 @media (max-width:640px){.form{grid-template-columns:1fr}.rgprods{grid-template-columns:1fr}.rgnav button{flex:1}}
 
