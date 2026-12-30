@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enrollment Form</title>
+<meta name="claude:search" content="A child care enrollment form that families fill out and sign on their phone. It asks for the child's details, parents, emergency contacts, pick-up people, health information, assistance case number and permissions, then makes a signed PDF to send to the daycare. Works in English and Spanish.">
+<style>
+/* VOICE: calm and welcoming, a clipboard handed to a new parent. IDEA: the paper enrollment packet, one section at a time.
+   PICTURE: the form itself. COLOUR and TYPE: daycare blue and sunflower on warm white; system fonts so it loads fast on any phone.
+   LAYOUT: one calm column, big fields, sticky progress, signature at the end. */
+:root{color-scheme:light;--bg:#fffaf0;--card:#fff;--ink:#1c2333;--mute:#5c6577;--line:#ecdfc6;--blue:#2563d9;--sun:#ffc533;--red:#c8361a;--go:#1f8a52}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2{line-height:1.15;margin:0}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--blue);color:#fff;padding:18px 18px 22px}
+.top .in{max-width:680px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.top h1{font-size:26px}.top p{margin:4px 0 0;color:#dbe6ff}
+.lang{display:flex;background:rgba(255,255,255,.18);border-radius:999px;padding:4px}
+.lang button{border:0;border-radius:999px;min-height:40px;padding:0 16px;background:transparent;color:#fff;font-weight:800;cursor:pointer}
+.lang button.on{background:var(--sun);color:var(--ink)}
+main{max-width:680px;margin:0 auto;padding:18px 16px 120px;display:grid;gap:18px}
+.sec{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px}
+.sec h2{font-size:21px}.hint{color:var(--mute);font-size:15px;margin:-6px 0 0}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+label .opt{font-weight:600;color:var(--mute)}
+input,select,textarea{width:100%;min-height:48px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px}
+textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}}
+.days{display:flex;flex-wrap:wrap;gap:8px}.days label{display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px;cursor:pointer}
+.days input,.chk input{width:22px;min-height:22px;flex:none}
+.chk{display:flex!important;gap:10px;align-items:flex-start;font-weight:600}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:800;cursor:pointer;padding:0 16px;text-decoration:none;color:inherit}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}.btn.go{background:var(--go);border-color:var(--go);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.file{position:relative}.file input{position:absolute;width:1px;height:1px;opacity:0}
+.ph{width:96px;height:96px;border-radius:24px;background:#eaf1ff;display:grid;place-items:center;color:var(--mute);font-weight:800;flex:none;object-fit:cover}
+.sigbox{position:relative;border:3px dashed var(--blue);border-radius:16px;background:#fff;aspect-ratio:5/2;touch-action:none}
+.sigbox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sigbox span{position:absolute;left:14px;bottom:10px;color:#8a93a6;font-weight:700;pointer-events:none}
+.err{background:#fde8e3;color:var(--red);border-radius:12px;padding:10px 14px;font-weight:700}
+.done{text-align:center;display:grid;gap:12px;justify-items:center}
+.small{font-size:14px;color:var(--mute)}
+</style>
+<header class="top"><div class="in">
+ <div><h1 id="t-title">Enrollment form</h1><p id="t-center"></p></div>
+ <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" class="on">English</button><button type="button" data-lang="es">Español</button></div>
+</div></header>
+<main id="app"><p>Loading…</p></main>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=new URLSearchParams(location.search);
+const CENTER=(P.get('c')||'').slice(0,80)||'our daycare';
+const EMAIL=/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(P.get('e')||'')?P.get('e'):'';
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+let L='en';try{L=localStorage.getItem('enroll-lang')||((navigator.language||'').startsWith('es')?'es':'en')}catch(e){}
+const T={
+en:{title:'Enrollment form',for:'For ',intro:'Please fill this out for your child. It takes about 5 minutes. Your answers stay on this phone until you send them.',
+child:'Your child',first:'First name',last:'Last name',dob:'Date of birth',gender:'Gender',optional:'(optional)',address:'Home address',start:'First day of care',days:'Days of care',hours:'Usual hours (for example 7:30 AM – 5:00 PM)',
+photo:'Photo of your child',photoHint:'Helps teachers check in the right child.',take:'Take photo',choose:'Choose photo',
+p1:'Parent or guardian',p2:'Second parent or guardian',name:'Full name',phone:'Cell phone',email:'Email',work:'Work place and phone',
+em:'Emergency contacts',emHint:'People we can call if we can\'t reach you.',rel:'Relationship',pick:'Who else may pick up your child?',pickHint:'Names, separated by commas. Pick-up people must show a photo ID.',
+health:'Health',doctor:'Child\'s doctor',docPhone:'Doctor\'s phone',allergies:'Allergies (food, medicine, other)',meds:'Medications',conditions:'Medical conditions or special needs',diet:'Diet or food restrictions',
+ccap:'Child Care Assistance (CCAP)',ccapQ:'Do you receive Illinois child care assistance (CCAP)?',yes:'Yes',no:'No',caseNo:'Case or certificate number',copay:'Monthly co-pay from your approval letter ($)',
+perm:'Permissions',pMed:'In an emergency, staff may get medical treatment for my child if I can\'t be reached.',pPhoto:'Photos of my child may be shared with my family through the daycare.',pTrips:'My child may go on supervised walks and field trips.',pSun:'Staff may put on sunscreen and insect repellent.',
+sign:'Signature',signHint:'By signing, I confirm this information is true and I will tell the daycare when it changes.',signName:'Your full name',date:'Date',signHere:'Sign here with your finger',clear:'Clear',
+make:'Finish and send',need:'Please fill in: ',needSig:'Please sign in the box.',
+doneT:'All done! Now send it to ',sendBtn:'Send to the daycare',dl:'Save a copy',emailBtn:'Email it',emailHint:'Choose Mail or Messages and send it to the daycare.',emailManual:'If the email doesn\'t attach it, attach the saved PDF.',
+again:'Start over',privacy:'This form doesn\'t upload anything. Your PDF is only shared when you send it.',
+dow:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],pdfT:'Child Enrollment Form',sec:{child:'CHILD',par:'PARENTS / GUARDIANS',em:'EMERGENCY CONTACTS & PICK-UP',health:'HEALTH',ccap:'CHILD CARE ASSISTANCE',perm:'PERMISSIONS',sign:'SIGNATURE'}},
+es:{title:'Formulario de inscripción',for:'Para ',intro:'Por favor llene este formulario para su niño. Toma unos 5 minutos. Sus respuestas se quedan en este teléfono hasta que las envíe.',
+child:'Su niño',first:'Nombre',last:'Apellido',dob:'Fecha de nacimiento',gender:'Sexo',optional:'(opcional)',address:'Dirección de casa',start:'Primer día de cuidado',days:'Días de cuidado',hours:'Horario normal (por ejemplo 7:30 AM – 5:00 PM)',
+photo:'Foto de su niño',photoHint:'Ayuda a las maestras a registrar al niño correcto.',take:'Tomar foto',choose:'Elegir foto',
+p1:'Padre, madre o tutor',p2:'Segundo padre, madre o tutor',name:'Nombre completo',phone:'Celular',email:'Correo electrónico',work:'Trabajo y teléfono',
+em:'Contactos de emergencia',emHint:'Personas a quienes podemos llamar si no le localizamos.',rel:'Parentesco',pick:'¿Quién más puede recoger a su niño?',pickHint:'Nombres separados por comas. Deben mostrar una identificación con foto.',
+health:'Salud',doctor:'Doctor del niño',docPhone:'Teléfono del doctor',allergies:'Alergias (comida, medicina, otras)',meds:'Medicinas',conditions:'Condiciones médicas o necesidades especiales',diet:'Dieta o restricciones de comida',
+ccap:'Asistencia para el cuidado de niños (CCAP)',ccapQ:'¿Recibe asistencia de cuidado infantil de Illinois (CCAP)?',yes:'Sí',no:'No',caseNo:'Número de caso o certificado',copay:'Copago mensual según su carta de aprobación ($)',
+perm:'Permisos',pMed:'En una emergencia, el personal puede conseguir tratamiento médico para mi niño si no me localizan.',pPhoto:'Se pueden compartir fotos de mi niño con mi familia a través de la guardería.',pTrips:'Mi niño puede ir a caminatas y paseos supervisados.',pSun:'El personal puede ponerle bloqueador solar y repelente de insectos.',
+sign:'Firma',signHint:'Al firmar, confirmo que esta información es verdadera y avisaré a la guardería cuando cambie.',signName:'Su nombre completo',date:'Fecha',signHere:'Firme aquí con su dedo',clear:'Borrar',
+make:'Terminar y enviar',need:'Por favor llene: ',needSig:'Por favor firme en el cuadro.',
+doneT:'¡Listo! Ahora envíelo a ',sendBtn:'Enviar a la guardería',dl:'Guardar una copia',emailBtn:'Enviar por correo',emailHint:'Elija Correo o Mensajes y envíelo a la guardería.',emailManual:'Si el correo no lo adjunta, adjunte el PDF guardado.',
+again:'Empezar de nuevo',privacy:'Este formulario no sube nada. Su PDF solo se comparte cuando usted lo envía.',
+dow:['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],pdfT:'Formulario de inscripción',sec:{child:'NIÑO',par:'PADRES / TUTORES',em:'CONTACTOS DE EMERGENCIA Y RECOGIDA',health:'SALUD',ccap:'ASISTENCIA DE CUIDADO INFANTIL',perm:'PERMISOS',sign:'FIRMA'}}};
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+let D={child:{days:['Mon','Tue','Wed','Thu','Fri']},p1:{},p2:{},em:[{},{}],doc:{},health:{},ccap:{},perm:{med:true,photo:true,trips:true,sun:true},sign:{date:today()},photo:''};
+try{const s=JSON.parse(localStorage.getItem('enroll-draft')||'null');if(s&&s.child)D=Object.assign(D,s,{sign:Object.assign({date:today()},s.sign||{},{sig:''})})}catch(e){}
+let strokes=[],stage='form',pdfFile=null,errMsg='';
+const t=k=>T[L][k];
+const save=()=>{try{localStorage.setItem('enroll-draft',JSON.stringify({...D,sign:{name:D.sign.name,date:D.sign.date}}))}catch(e){}};
+const get=p=>p.split('.').reduce((o,k)=>o&&o[k],D);
+const set=(p,v)=>{const ks=p.split('.');let o=D;ks.slice(0,-1).forEach(k=>{o=o[k]=o[k]??{}});o[ks[ks.length-1]]=v};
+const f=(path,label,type='text',opt=false,extra='')=>`<label>${esc(label)}${opt?` <span class="opt">${esc(t('optional'))}</span>`:''}${type==='area'?`<textarea data-p="${path}" ${extra}>${esc(get(path)||'')}</textarea>`:`<input data-p="${path}" type="${type}" value="${esc(get(path)||'')}" ${opt?'':'required'} ${extra}>`}</label>`;
+const ck=(path,label)=>`<label class="chk"><input type="checkbox" data-c="${path}" ${get(path)?'checked':''}><span>${esc(label)}</span></label>`;
+function render(){document.documentElement.lang=L;$('#t-title').textContent=t('title');$('#t-center').textContent=t('for')+CENTER;
+ document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===L));
+ if(stage==='done')return renderDone();
+ $('#app').innerHTML=`<p style="margin:0">${esc(t('intro'))}</p>
+ <section class="sec"><h2>${esc(t('child'))}</h2>
+  <div class="two">${f('child.first',t('first'),'text',false,'autocomplete="off"')}${f('child.last',t('last'),'text',false,'autocomplete="off"')}</div>
+  <div class="two">${f('child.dob',t('dob'),'date')}${f('child.gender',t('gender'),'text',true)}</div>
+  ${f('child.address',t('address'),'text',false,'autocomplete="street-address"')}
+  <div class="two">${f('child.start',t('start'),'date')}${f('child.hours',t('hours'),'text',true)}</div>
+  <div><b style="font-size:15px">${esc(t('days'))}</b><div class="days" style="margin-top:6px">${DAYS.map((d,i)=>`<label><input type="checkbox" data-day="${d}" ${D.child.days.includes(d)?'checked':''}>${esc(t('dow')[i])}</label>`).join('')}</div></div>
+  <div style="display:flex;gap:14px;align-items:center">${D.photo?`<img class="ph" src="${esc(D.photo)}" alt="">`:`<div class="ph"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>`}<div style="flex:1;display:grid;gap:8px"><b style="font-size:15px">${esc(t('photo'))} <span class="opt" style="color:var(--mute);font-weight:600">${esc(t('optional'))}</span></b><span class="small">${esc(t('photoHint'))}</span>
+  <div class="row"><label class="btn blue file">${esc(t('take'))}<input type="file" accept="image/*" capture="environment" id="pcam"></label><label class="btn file">${esc(t('choose'))}<input type="file" accept="image/*" id="ppick"></label></div></div></div>
+ </section>
+ <section class="sec"><h2>${esc(t('p1'))}</h2>${f('p1.name',t('name'),'text',false,'autocomplete="name"')}<div class="two">${f('p1.phone',t('phone'),'tel',false,'autocomplete="tel"')}${f('p1.email',t('email'),'email',true,'autocomplete="email"')}</div>${f('p1.work',t('work'),'text',true)}</section>
+ <section class="sec"><h2>${esc(t('p2'))} <span class="opt" style="font-size:15px;color:var(--mute);font-weight:600">${esc(t('optional'))}</span></h2>${f('p2.name',t('name'),'text',true)}<div class="two">${f('p2.phone',t('phone'),'tel',true)}${f('p2.email',t('email'),'email',true)}</div>${f('p2.work',t('work'),'text',true)}</section>
+ <section class="sec"><h2>${esc(t('em'))}</h2><p class="hint">${esc(t('emHint'))}</p>
+  ${[0,1].map(i=>`<div class="two">${f('em.'+i+'.name',t('name'),'text',i===1)}${f('em.'+i+'.phone',t('phone'),'tel',i===1)}</div>${f('em.'+i+'.rel',t('rel'),'text',true)}`).join('<hr style="border:0;border-top:2px solid var(--line);width:100%;margin:2px 0">')}
+  ${f('pickups',t('pick'),'text',true)}<p class="hint" style="margin-top:-6px">${esc(t('pickHint'))}</p></section>
+ <section class="sec"><h2>${esc(t('health'))}</h2><div class="two">${f('doc.name',t('doctor'),'text',true)}${f('doc.phone',t('docPhone'),'tel',true)}</div>
+  ${f('health.allergies',t('allergies'),'area',true)}${f('health.meds',t('meds'),'area',true)}${f('health.conditions',t('conditions'),'area',true)}${f('health.diet',t('diet'),'text',true)}</section>
+ <section class="sec"><h2>${esc(t('ccap'))}</h2><b style="font-size:15px">${esc(t('ccapQ'))}</b>
+  <div class="days"><label><input type="radio" name="ccap" data-r="yes" ${D.ccap.yes?'checked':''}>${esc(t('yes'))}</label><label><input type="radio" name="ccap" data-r="no" ${D.ccap.yes===false?'checked':''}>${esc(t('no'))}</label></div>
+  ${D.ccap.yes?`<div class="two">${f('ccap.case',t('caseNo'),'text',true)}${f('ccap.copay',t('copay'),'number',true,'min="0" step="0.01" inputmode="decimal"')}</div>`:''}</section>
+ <section class="sec"><h2>${esc(t('perm'))}</h2>${ck('perm.med',t('pMed'))}${ck('perm.photo',t('pPhoto'))}${ck('perm.trips',t('pTrips'))}${ck('perm.sun',t('pSun'))}</section>
+ <section class="sec"><h2>${esc(t('sign'))}</h2><p class="hint">${esc(t('signHint'))}</p>
+  <div class="two">${f('sign.name',t('signName'))}${f('sign.date',t('date'),'date')}</div>
+  <div class="row" style="align-items:center"><b style="font-size:15px;flex:3">${esc(t('signHere'))}</b><button type="button" class="btn" id="sclear" style="flex:1;min-height:44px">${esc(t('clear'))}</button></div>
+  <div class="sigbox"><span ${strokes.length?'hidden':''}>✍</span><canvas id="sig"></canvas></div>
+ </section>
+ ${errMsg?`<div class="err" role="alert">${esc(errMsg)}</div>`:''}
+ <button type="button" class="btn go" id="finish" style="font-size:19px">${esc(t('make'))}</button>
+ <p class="small" style="text-align:center;margin:0">${esc(t('privacy'))}</p>`;
+ sigInit();
+ const ph=async ev=>{const fl=ev.target.files[0];if(!fl)return;try{D.photo=await square(fl);save();render()}catch(e){}};$('#pcam').onchange=ph;$('#ppick').onchange=ph;
+ $('#sclear').onclick=()=>{strokes=[];sigDraw()};$('#finish').onclick=finish}
+function square(fl){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const s=200,c=document.createElement('canvas');c.width=c.height=s;const m=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,s,s);URL.revokeObjectURL(img.src);ok(c.toDataURL('image/jpeg',.78))};img.onerror=no;img.src=URL.createObjectURL(fl)})}
+function sigInit(){const c=$('#sig');if(!c)return;const fit=()=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;sigDraw()};fit();
+ let cur=null;const pt=ev=>{const r=c.getBoundingClientRect();return[Math.max(0,Math.min(500,Math.round((ev.clientX-r.left)/r.width*500))),Math.max(0,Math.min(200,Math.round((ev.clientY-r.top)/r.height*200)))]};
+ c.onpointerdown=ev=>{ev.preventDefault();c.setPointerCapture(ev.pointerId);cur=[pt(ev)];strokes.push(cur);sigDraw()};
+ c.onpointermove=ev=>{if(!cur)return;const p=pt(ev),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=3){cur.push(p);sigDraw()}};c.onpointerup=c.onpointercancel=()=>{cur=null}}
+function sigDraw(){const c=$('#sig');if(!c)return;const x=c.getContext('2d'),s=c.width/500;x.clearRect(0,0,c.width,c.height);x.lineWidth=3*s;x.lineCap=x.lineJoin='round';x.strokeStyle='#1c2333';
+ for(const st of strokes){x.beginPath();st.forEach((p,i)=>i?x.lineTo(p[0]*s,p[1]*s):x.moveTo(p[0]*s,p[1]*s));x.stroke()}const sp=c.parentNode.querySelector('span');if(sp)sp.hidden=!!strokes.length}
+function finish(){const miss=[];const req=[['child.first','first'],['child.last','last'],['child.dob','dob'],['child.address','address'],['child.start','start'],['p1.name','name'],['p1.phone','phone'],['em.0.name','em'],['em.0.phone','phone'],['sign.name','signName'],['sign.date','date']];
+ for(const[p,k]of req)if(!String(get(p)||'').trim())miss.push(t(k));
+ if(miss.length){errMsg=t('need')+[...new Set(miss)].join(', ');render();$('.err').scrollIntoView({block:'center'});return}
+ if(!strokes.some(s=>s.length>2)){errMsg=t('needSig');render();$('.err').scrollIntoView({block:'center'});return}
+ errMsg='';D.sign.sig=strokes.map(s=>'M'+s.map(p=>p[0]+' '+p[1]).join('L')).join('');makePdf()}
+function lib(src){return new Promise((ok,no)=>{if(window.jspdf)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function b64(obj){const bytes=new TextEncoder().encode(JSON.stringify(obj));let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function makePdf(){const btn=$('#finish');btn.disabled=true;btn.textContent='…';
+ try{await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){errMsg='Please check your internet connection and try again.';render();return}
+ const data={v:1,center:CENTER,lang:L,child:{first:D.child.first,last:D.child.last,dob:D.child.dob,gender:D.child.gender||'',address:D.child.address,start:D.child.start,days:D.child.days,hours:D.child.hours||''},
+  p1:D.p1,p2:D.p2,em:D.em.filter(e=>e&&e.name),pickups:D.pickups||'',doc:D.doc,health:D.health,ccap:{yes:!!D.ccap.yes,case:D.ccap.case||'',copay:D.ccap.copay||''},perm:D.perm,photo:D.photo||'',sign:{name:D.sign.name,date:D.sign.date,sig:D.sign.sig}};
+ const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'});const W=532;let y=48;const S=T[L].sec;
+ const need=h=>{if(y+h>740){doc.addPage();y=48}};
+ const head=s=>{need(40);y+=10;doc.setFillColor(235,241,255);doc.rect(40,y-13,W,20,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(s,46,y+1);y+=22};
+ const line=(k,v)=>{v=String(v||'—');doc.setFontSize(10);doc.setFont('helvetica','bold');const kl=doc.splitTextToSize(k,150);doc.setFont('helvetica','normal');const lines=doc.splitTextToSize(v,W-180);const n=Math.max(kl.length,lines.length);need(n*13+4);doc.setFont('helvetica','bold');doc.text(kl,46,y);doc.setFont('helvetica','normal');doc.text(lines,210,y);y+=n*13+5};
+ doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(t('pdfT'),40,y);doc.setFontSize(11);doc.setFont('helvetica','normal');doc.text(CENTER,40,y+18);
+ if(D.photo){try{doc.addImage(D.photo,'JPEG',492,28,80,80)}catch(e){}}y+=44;
+ head(S.child);line(t('name'),D.child.first+' '+D.child.last);line(t('dob'),D.child.dob);line(t('gender'),D.child.gender);line(t('address'),D.child.address);line(t('start'),D.child.start);line(t('days'),D.child.days.map(d=>t('dow')[DAYS.indexOf(d)]).join(', '));line(t('hours').split('(')[0],D.child.hours);
+ head(S.par);for(const p of[D.p1,D.p2])if(p&&p.name){line(t('name'),p.name);line(t('phone'),p.phone);line(t('email'),p.email);line(t('work'),p.work)}
+ head(S.em);D.em.filter(e=>e&&e.name).forEach((e,i)=>line((i+1)+'. '+t('name'),e.name+(e.rel?' ('+e.rel+')':'')+' · '+(e.phone||'')));line(t('pick').replace('?',''),D.pickups);
+ head(S.health);line(t('doctor'),[D.doc.name,D.doc.phone].filter(Boolean).join(' · '));line(t('allergies').split('(')[0],D.health.allergies);line(t('meds'),D.health.meds);line(t('conditions'),D.health.conditions);line(t('diet'),D.health.diet);
+ head(S.ccap);line('CCAP',D.ccap.yes?t('yes'):t('no'));if(D.ccap.yes){line(t('caseNo'),D.ccap.case);line(t('copay'),D.ccap.copay?'$'+D.ccap.copay:'')}
+ head(S.perm);for(const[k,l]of[['med','pMed'],['photo','pPhoto'],['trips','pTrips'],['sun','pSun']]){const lines=doc.splitTextToSize((D.perm[k]?'[X] ':'[  ] ')+t(l),W-12);need(lines.length*13+4);doc.setFont('helvetica','normal');doc.text(lines,46,y);y+=lines.length*13+4}
+ head(S.sign);const hint=doc.splitTextToSize(t('signHint'),W-12);need(130);doc.setFont('helvetica','normal');doc.text(hint,46,y);y+=hint.length*13+6;
+ doc.setLineWidth(1.4);for(const st of strokes)for(let i=1;i<st.length;i++)doc.line(46+st[i-1][0]*.4,y+st[i-1][1]*.4,46+st[i][0]*.4,y+st[i][1]*.4);
+ doc.setLineWidth(.5);doc.line(46,y+82,300,y+82);doc.setFontSize(9);doc.text(D.sign.name+'   ·   '+D.sign.date,46,y+94);y+=110;
+ /* machine-readable copy for the daycare app: tiny text on its own page */
+ doc.addPage();doc.setFontSize(8);doc.setTextColor(150);doc.text('Data for the daycare app (do not edit):',40,40);
+ const code='ENROLLDATA['+b64(data)+']ENROLLDATA';const chunks=code.match(/.{1,110}/g);doc.setFontSize(5);let yy=52;for(const c of chunks){if(yy>770){doc.addPage();yy=40}doc.text(c,40,yy);yy+=6}
+ const name=('Enrollment '+D.child.first+' '+D.child.last).replace(/[^\p{L}\p{N} ]+/gu,' ').trim()+'.pdf';
+ pdfFile=new File([doc.output('blob')],name,{type:'application/pdf'});stage='done';render();window.scrollTo(0,0)}
+function renderDone(){const canShare=!!(navigator.canShare&&pdfFile&&navigator.canShare({files:[pdfFile]}));
+ $('#app').innerHTML=`<section class="sec done"><svg width="84" height="84" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="#1f8a52"/><path d="M28 50l13 13 27-29" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ <h2>${esc(t('doneT')+CENTER)}</h2>
+ ${canShare?`<button type="button" class="btn blue" id="share" style="width:100%;font-size:19px">${esc(t('sendBtn'))}</button><p class="small" style="margin:0">${esc(t('emailHint'))}</p>`:''}
+ <div class="row" style="width:100%"><a class="btn" id="dl" href="#" download="${esc(pdfFile.name)}">${esc(t('dl'))}</a>${EMAIL?`<a class="btn ${canShare?'':'blue'}" href="mailto:${esc(EMAIL)}?subject=${encodeURIComponent(t('title')+' – '+D.child.first+' '+D.child.last)}">${esc(t('emailBtn'))}</a>`:''}</div>
+ ${EMAIL?`<p class="small" style="margin:0">${esc(EMAIL)} · ${esc(t('emailManual'))}</p>`:''}
+ <button type="button" class="btn" id="again" style="width:100%">${esc(t('again'))}</button></section>`;
+ const url=URL.createObjectURL(pdfFile);$('#dl').href=url;
+ if($('#share'))$('#share').onclick=async()=>{try{await navigator.share({files:[pdfFile],title:t('title'),text:t('title')+' – '+D.child.first+' '+D.child.last+' – '+CENTER})}catch(e){}};
+ $('#again').onclick=()=>{if(!confirmAgain())return;try{localStorage.removeItem('enroll-draft')}catch(e){}location.reload()}}
+let againArmed=false;function confirmAgain(){if(againArmed)return true;againArmed=true;$('#again').textContent=L==='es'?'Toque otra vez para borrar todo':'Tap again to erase everything';return false}
+document.addEventListener('input',ev=>{const p=ev.target.dataset.p;if(p){set(p,ev.target.value);save()}});
+document.addEventListener('change',ev=>{const el=ev.target;
+ if(el.dataset.c){set(el.dataset.c,el.checked);save()}
+ if(el.dataset.day){const d=el.dataset.day;D.child.days=el.checked?[...new Set([...D.child.days,d])].sort((a,b)=>DAYS.indexOf(a)-DAYS.indexOf(b)):D.child.days.filter(x=>x!==d);save()}
+ if(el.dataset.r){D.ccap.yes=el.dataset.r==='yes';save();render()}});
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{L=b.dataset.lang;try{localStorage.setItem('enroll-lang',L)}catch(e){}render()});
+render();
+})();
+</script>
+</body>
+</html>
