@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DEV · Daycare Check-In</title>
 <meta name="claude:search" content="A friendly daycare app for a childcare center. Staff keep a roster of children, mark attendance on a colorful board, and open each child's file. Parents tap their child's picture, tap their name and sign with a finger at every drop-off and pick-up, and each day's signed sheet downloads as a PDF or spreadsheet. Uploaded documents are scanned for children's names and filed to the right child. Also called a child care sign-in sheet, attendance tracker or check-in kiosk.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
 /* VOICE: warm, cheerful, calm — a classroom front desk, big obvious buttons.
    IDEA: the cubby wall by the door: one colourful cubby per child.
@@ -605,7 +605,7 @@ const kioskCards=()=>S.kids.map((k,i)=>({k,i})).filter(({k})=>full(k).toLowerCas
  return `<button class="cub ${c}" data-act="kiosk" data-id="${k.id}">${av(k,i)}<b style="font-size:20px">${esc(k.first)} ${esc(k.last[0]||'')}.</b><span class="st ${c}">${esc(l)}</span></button>`}).join('')||'<p class="mute">No match.</p>';
 
 V.kids=()=>`<div class="head"><h2>Kids</h2><button class="btn-blue" data-act="addkid">+ Add a child</button></div>
- ${enrollPanel()}${S.kids.length?paperPanel():''}${S.kids.length?`<div class="grid">${S.kids.map((k,i)=>`<div class="cub"><div class="who">${av(k,i)}<div><b>${esc(full(k))}</b><span class="mute">${esc(k.room)} · ${k.docs.length} file${k.docs.length===1?'':'s'}</span>${kidPaperState(k)?`<br><span class="xb ${kidPaperState(k)}">${kidPaperState(k)==='expired'?'Paperwork expired':'Paperwork expiring soon'}</span>`:''}</div></div>${k.notes?`<div class="mute">${esc(k.notes)}</div>`:''}<div class="row"><button data-act="open" data-id="${k.id}">Open file</button></div></div>`).join('')}</div>`:emptyKids()}`;
+ ${enrollPanel()}${S.kids.length?paperPanel():''}${S.kids.length?`<div class="grid">${S.kids.map((k,i)=>`<div class="cub"><div class="who">${av(k,i)}<div><b>${esc(full(k))}</b><span class="mute">${esc(k.room)} · ${(k.docs||[]).length} file${(k.docs||[]).length===1?'':'s'}</span>${kidPaperState(k)?`<br><span class="xb ${kidPaperState(k)}">${kidPaperState(k)==='expired'?'Paperwork expired':'Paperwork expiring soon'}</span>`:''}</div></div>${k.notes?`<div class="mute">${esc(k.notes)}</div>`:''}<div class="row"><button data-act="open" data-id="${k.id}">Open file</button></div></div>`).join('')}</div>`:emptyKids()}`;
 
 V.kid=id=>{const k=kid(id);if(!k)return V.kids();
  const ev=S.log.filter(e=>e.kid===k.id).slice(-15).reverse();
@@ -1113,10 +1113,22 @@ async function vWrite(meta,bytes,prevPatch){const d=await vdb();return new Promi
  tx.oncomplete=()=>ok(meta);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error||new Error('aborted'))})}
 async function vPutMeta(meta){const d=await vdb();return new Promise((ok,no)=>{const tx=d.transaction('meta','readwrite');tx.objectStore('meta').put(meta);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error)})}
 const newDocId=()=>'doc_'+Date.now().toString(36)+'_'+hex(rnd(6));
+/* the file's first bytes must match what its name says (a page or script renamed .pdf/.jpg is refused) */
+function contentMatches(type,h){const s=String.fromCharCode(...h);
+ if(/pdf/.test(type))return s.startsWith('%PDF');
+ if(/jpe?g/.test(type))return h[0]===0xFF&&h[1]===0xD8&&h[2]===0xFF;
+ if(/png/.test(type))return s.startsWith('\x89PNG');
+ if(/hei[cf]/.test(type))return s.slice(4,8)==='ftyp';
+ if(/wordprocessingml|officedocument/.test(type))return s.startsWith('PK');
+ if(/msword/.test(type))return h[0]===0xD0&&h[1]===0xCF;
+ if(/webp/.test(type))return s.startsWith('RIFF')&&s.slice(8,12)==='WEBP';
+ if(/gif/.test(type))return s.startsWith('GIF8');
+ if(/^text\/|csv/.test(type))return !/^\s*<(?:!doctype|html|script|svg)/i.test(s);
+ return true}
 async function vSave(file,{childId,category,exp,note,replaces,signedBy,signedAt}){
  if(!file||!file.size)throw new Error('emptyfile');if(file.size>MAX_FILE)throw new Error('toobig');
  const type=file.type||(/\.pdf$/i.test(file.name)?'application/pdf':'');if(!OK_TYPES.test(type))throw new Error('badtype');
- const bytes=await file.arrayBuffer();const sum=await sha(bytes);
+ const bytes=await file.arrayBuffer();if(!contentMatches(type,new Uint8Array(bytes.slice(0,16))))throw new Error('badtype');const sum=await sha(bytes);
  let prev=null,version=1,group=newDocId();
  if(replaces){prev=await vMeta(replaces);if(prev){version=(prev.version||1)+1;group=prev.group;prev={...prev,archived:true,archivedAt:Date.now(),replacedBy:null}}}
  const meta={id:newDocId(),group,childId,category:category||guessCat(file.name),name:file.name,type,size:bytes.byteLength,sha256:sum,uploadedAt:Date.now(),version,
@@ -1391,7 +1403,7 @@ if(location.hash==='#backup')render();
 window.WK={env:BK_ENV,get S(){return S},save,render,modal,toast,tr,esc,V,kid,putKid,todayKey,dayKey,full,av,
  lang:()=>LANG,langKey:LANG_KEY,mode:()=>mode,addES:o=>Object.assign(ES,o),lib,
  vault:{previewBytes:async(bytes,title)=>{const id='__pv';modal(`<div class="docsheet"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(title||'')}</h3><button type="button" data-act="close">${tr('Close')}</button></div><div id="pdfpages" style="display:grid;gap:12px"><p class="mute">${tr('Loading pages…')}</p></div></div>`);const sh=document.querySelector('#modal .sheet');if(sh)sh.classList.add('docwide');try{await ensurePdf();const pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes)}).promise;const box=$('#pdfpages');box.innerHTML='';for(let i=1;i<=pdf.numPages&&i<=40;i++){const pg=await pdf.getPage(i);const vp=pg.getViewport({scale:1.6});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.cssText='width:100%;border-radius:10px;border:1px solid var(--line);background:#fff';box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}catch(e){}},vSave,vAllMeta,vMeta,vFile,vFileBytes,vWrite,vPutMeta,vSetArchived,vSetStatus,docPreview,docDownload,docPrint,fileToChild,resetCache:()=>{VC={}},DOC_CATS,catName,guessCat,VERR,db:()=>VAULT_DB},
- crypto:{sha,b64,unb64,hex,rnd},fmtSize,fictionalGate,bills:P=>families(P).map(f=>{const b=famBill(f,P);return{family:f.name,kids:f.kids.map(k=>k.first),rows:b.rows.map(r=>({child:r.k.first,att:r.att,qty:r.qty,care:r.care,late:r.late,lateFee:r.lateFee})),fees:b.fees.map(x=>({child:(kid(x.kid)||{}).first,label:x.label,amount:x.amount,date:x.date})),total:b.total}}),ccapMonth:(id,m)=>{const k=kid(id);return k?ccapMonth(k,m):null},bk:{makeBackup,openBackup,restoreBackup,BK_KEYS,storageInfo,makeChildFile,openChildFile:(f,s)=>openChildFile(f,s)}};
+ crypto:{sha,b64,unb64,hex,rnd},fmtSize,fictionalGate,bills:P=>families(P).map(f=>{const b=famBill(f,P);return{family:f.name,kids:f.kids.map(k=>k.first),rows:b.rows.map(r=>({child:r.k.first,att:r.att,qty:r.qty,care:r.care,late:r.late,lateFee:r.lateFee})),fees:b.fees.map(x=>({child:(kid(x.kid)||{}).first,label:x.label,amount:x.amount,date:x.date})),total:b.total}}),ccapMonth:(id,m)=>{const k=kid(id);return k?ccapMonth(k,m):null},bk:{makeBackup,openBackup,restoreBackup,BK_KEYS,storageInfo,makeChildFile,openChildFile:(f,s)=>openChildFile(f,s),meta:()=>BKM,saveMeta:bkSaveMeta,due:()=>bkDue()}};
 })();
 </script>
 <style id="theme">
@@ -1477,5 +1489,6 @@ button:active{transform:translateY(2px)}
 <script src="reg.js"></script>
 <script src="phase7.js"></script>
 <script src="phase8.js"></script>
+<script src="phase9.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost'){try{navigator.serviceWorker.register('sw.js')}catch(e){}}</script>
 </body></html>

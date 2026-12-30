@@ -152,7 +152,7 @@ function finish(){const miss=[];const req=[['child.first','first'],['child.last'
 function lib(src){return new Promise((ok,no)=>{if(window.jspdf)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function b64(obj){const bytes=new TextEncoder().encode(JSON.stringify(obj));let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 async function makePdf(){const btn=$('#finish');btn.disabled=true;btn.textContent='…';
- try{await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')}catch(e){errMsg='Please check your internet connection and try again.';render();return}
+ try{await lib('vendor/jspdf.umd.min.js')}catch(e){errMsg='Please check your internet connection and try again.';render();return}
  const data={v:1,center:CENTER,lang:L,child:{first:D.child.first,last:D.child.last,dob:D.child.dob,gender:D.child.gender||'',address:D.child.address,start:D.child.start,days:D.child.days,hours:D.child.hours||''},
   p1:D.p1,p2:D.p2,em:D.em.filter(e=>e&&e.name),pickups:D.pickups||'',doc:D.doc,health:D.health,ccap:{yes:!!D.ccap.yes,case:D.ccap.case||'',copay:D.ccap.copay||''},perm:D.perm,photo:D.photo||'',sign:{name:D.sign.name,date:D.sign.date,sig:D.sign.sig}};
  const doc=new window.jspdf.jsPDF({unit:'pt',format:'letter'});const W=532;let y=48;const S=T[L].sec;
