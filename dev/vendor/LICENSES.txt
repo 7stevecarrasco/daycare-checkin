@@ -1,0 +1,6 @@
+Bundled so the app works offline and never sends documents to outside services.
+pdf.js 3.11.174 (pdf.min.js, pdf.worker.min.js) - Apache License 2.0 - Mozilla Foundation
+jsPDF 2.5.1 (jspdf.umd.min.js) - MIT License - James Hall, yWorks GmbH
+mammoth 1.6.0 (mammoth.browser.min.js) - BSD 2-Clause License - Michael Williamson
+pdf-lib 1.17.1 (pdf-lib.min.js) - MIT License - Andrew Dillon
+fflate 0.8.2 (fflate.min.js) - MIT License - Arjun Barrett

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wise Kids Center · Backup tool (read only)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--sun:#ffc533;--bg:#fffaf0;--card:#fff;--ink:#1c2333;--mute:#5c6577;--line:#ecdfc6;--blue:#2563d9;--red:#e2492b;--go:#1f8a52}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Nunito,system-ui,sans-serif}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;margin:0}
+.top{background:linear-gradient(120deg,#2563d9,#4f8cff);color:#fff;padding:18px max(4vw,16px)}
+.brand{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.brand>div{display:flex;gap:12px;align-items:center}
+.ro{background:var(--sun);color:#1c2333;font-weight:800;font-size:13px;padding:5px 12px;border-radius:999px}
+main{max-width:980px;margin:0 auto;padding:24px max(4vw,16px) 60px;display:grid;gap:16px}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{border:2px solid var(--line);border-radius:16px;padding:10px 12px;border-top:6px solid var(--sun)}.stat:nth-child(2){border-top-color:#8fd3ff}.stat:nth-child(3){border-top-color:#ff7a5c}.stat:nth-child(4){border-top-color:#b7e48c}.stat:nth-child(5){border-top-color:#d7b8ff}.stat:nth-child(6){border-top-color:#ffd1e8}
+.stat span{display:block;font-size:13px;font-weight:700;color:var(--mute)}.stat b{font:600 26px Fredoka,sans-serif}
+button,input{font:inherit}button{min-height:52px;border-radius:16px;border:2px solid var(--line);background:#fff;padding:0 20px;font-weight:800;cursor:pointer}
+.go{background:var(--go);border-color:var(--go);color:#fff}.blue{background:var(--blue);border-color:var(--blue);color:#fff}button:disabled{opacity:.55}
+input{width:100%;min-height:50px;border:2px solid var(--line);border-radius:14px;padding:0 14px;background:#fff}
+label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 220px}
+.mute{color:var(--mute)}.ok{background:#e3f6ea;border:2px solid #9fd8b6;border-radius:16px;padding:12px 16px}.err{background:#fff0ec;border:2px solid #f3b2a2;border-radius:16px;padding:12px 16px;color:#8a2a12;font-weight:700}
+.key{font:700 24px ui-monospace,monospace;letter-spacing:2px;background:#fffaf0;border:2px dashed #e0a800;border-radius:14px;padding:14px;text-align:center}
+ol{margin:0;padding-left:22px}li{margin:4px 0}
+.lang{background:#fff;color:var(--blue);min-height:42px;border-radius:999px}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><div><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="15" width="38" height="26" rx="6" fill="#ffc533"/><path d="M22 3 L41 17 H3 Z" fill="#ff7a5c"/><rect x="17" y="26" width="10" height="15" rx="3" fill="#2563d9"/><circle cx="10" cy="26" r="3.5" fill="#fff"/><circle cx="34" cy="26" r="3.5" fill="#fff"/></svg>
+<div><h1 id="t-title">Backup tool</h1><span class="ro" id="t-ro">Read only — never changes the app's records</span></div></div>
+<button class="lang" id="langbtn" type="button">Español</button></div></header>
+<main id="main"></main>
+<script>
+/* Wise Kids Center — read-only backup of the everyday app's records.
+   HOW IT ACCESSES THE RECORDS: the everyday app keeps its records in this website's local storage
+   under three names. This page reads those three values exactly once, when it opens (getItem only),
+   and keeps the copy in memory. It contains no code that writes, removes or clears local storage,
+   and it never opens the everyday app's other storage. Its own password keys go in a separate
+   database of its own ("wise-kids-backuptool"). The backup file is encrypted before it leaves the page. */
+(function(){
+'use strict';
+const PROD={cache:'daycare-cache-v2',mode:'daycare-mode',lang:'daycare-lang'};
+const SNAP={};for(const[r,k]of Object.entries(PROD)){const v=window.localStorage.getItem(k);if(v!==null)SNAP[r]=v}
+Object.freeze(SNAP);
+const OWN_DB='wise-kids-backuptool';
+const FORMAT='wise-kids-backup',ITER=310000,MAGIC='WKBACKUP2\n',END='WKBACKUP2END';
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const sha=async t=>hex(await crypto.subtle.digest('SHA-256',typeof t==='string'?enc.encode(t):t));
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ES=new URLSearchParams(location.search).get('lang')==='es';
+const L=(en,es)=>ES?es:en;
+document.documentElement.lang=ES?'es':'en';
+function db(){return new Promise((ok,no)=>{const r=indexedDB.open(OWN_DB,1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('keys'))d.createObjectStore('keys');if(!d.objectStoreNames.contains('log'))d.createObjectStore('log',{autoIncrement:true})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function get(store,k){const d=await db();return new Promise((ok,no)=>{const q=d.transaction(store).objectStore(store).get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+async function put(store,v,k){const d=await db();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');k===undefined?t.objectStore(store).put(v):t.objectStore(store).put(v,k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}
+async function all(store){const d=await db();return new Promise((ok,no)=>{const q=d.transaction(store).objectStore(store).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+async function kekFrom(secret,salt,iter){const base=await crypto.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt','wrapKey','unwrapKey'])}
+const normRK=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function newRecoveryKey(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const r=rnd(24);let s='';for(let i=0;i<24;i++){s+=A[r[i]%32];if(i%4===3&&i<23)s+='-'}return s}
+function counts(raw){let d={};try{d=JSON.parse(raw.cache||'{}')}catch(e){}const kids=d.kids||[],log=d.log||[];
+ return{children:kids.length,checkins:log.filter(e=>e.type==='in'||e.type==='out').length,signatures:log.filter(e=>e.sig).length,
+  absences:log.filter(e=>e.type==='absent').length,reports:Object.values(d.rep||{}).reduce((s,x)=>s+(Array.isArray(x)?x.length:Object.keys(x||{}).length),0),
+  payments:(d.pay||[]).length,ccap:kids.filter(k=>k.payer==='ccap').length,documents:kids.reduce((s,k)=>s+((k.docs||[]).length),0),photos:kids.filter(k=>k.photo).length,
+  ids:kids.map(k=>k.id).sort()}}
+const C=counts(SNAP);
+let ST={rk:'',err:'',ok:'',checked:null,busy:false,file:null};
+
+async function setup(pw,pw2){if(pw.length<8)throw new Error(L('Use at least 8 letters or numbers.','Use al menos 8 letras o números.'));if(pw!==pw2)throw new Error(L('The two passwords do not match.','Las dos contraseñas no coinciden.'));
+ const rk=newRecoveryKey(),sp=rnd(16),sr=rnd(16);await put('keys',{k:await kekFrom(pw,sp,ITER),salt:b64(sp),iter:ITER},'pw');await put('keys',{k:await kekFrom(normRK(rk),sr,ITER),salt:b64(sr),iter:ITER},'rk');return rk}
+async function makeBackup(){const kp=await get('keys','pw'),kr=await get('keys','rk');if(!kp||!kr)throw new Error(L('Create the backup password first.','Primero cree la contraseña de respaldo.'));
+ if(!SNAP.cache)throw new Error(L('There are no records from the everyday app on this tablet.','No hay registros de la app diaria en esta tableta.'));
+ const dk=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+ const body={format:FORMAT,v:2,created:new Date().toISOString(),source:'live',env:'live',keys:Object.assign({},SNAP),extra:{},vault:{},regs:[],docs:{metas:[]}};
+ const hash=await sha(JSON.stringify(body));const c=counts(SNAP);c.files=0;c.fileBytes=0;c.registrations=0;
+ const miv=rnd(12);const mct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:miv,additionalData:enc.encode('manifest')},dk,enc.encode(JSON.stringify({hash,counts:c,body,chunks:[]}))));
+ const wrap=async(x,type)=>{const wiv=rnd(12);const w=await crypto.subtle.wrapKey('raw',dk,x.k,{name:'AES-GCM',iv:wiv});return{type,salt:x.salt,iter:x.iter,iv:b64(wiv),key:b64(w)}};
+ const header=enc.encode(JSON.stringify({format:FORMAT,v:2,created:body.created,cipher:'AES-256-GCM',kdf:'PBKDF2-SHA256',chunk:4194304,locks:[await wrap(kp,'password'),await wrap(kr,'recovery')],manifest:{off:MAGIC.length,len:mct.length,iv:b64(miv)}}));
+ const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,header.length);
+ const blob=new Blob([enc.encode(MAGIC),mct,header,hl,enc.encode(END)],{type:'application/octet-stream'});return{blob,hash,counts:c}}
+const slice=async(f,o,n)=>new Uint8Array(await f.slice(o,o+n).arrayBuffer());
+async function openBackup(file,secret,storedKek){const n=file.size;if(n<26)throw new Error('damaged');
+ if(dec.decode(await slice(file,0,MAGIC.length))!==MAGIC){const t=await file.slice(0,30).text();throw new Error(t.startsWith('{"format":"wise-kids-backup"')?'v1':'notbackup')}
+ const tail=await slice(file,n-16,16);if(dec.decode(tail.subarray(4))!==END)throw new Error('damaged');const hl=new DataView(tail.buffer,tail.byteOffset,4).getUint32(0);if(hl<=0||hl>n-16)throw new Error('damaged');
+ let h;try{h=JSON.parse(dec.decode(await slice(file,n-16-hl,hl)))}catch(e){throw new Error('damaged')}
+ let dk=null;for(const l of h.locks||[]){try{const kek=storedKek?(l.type==='password'?storedKek:null):await kekFrom(l.type==='recovery'?normRK(secret):secret,unb64(l.salt),l.iter);if(!kek)continue;dk=await crypto.subtle.unwrapKey('raw',unb64(l.key),kek,{name:'AES-GCM',iv:unb64(l.iv)},{name:'AES-GCM',length:256},false,['decrypt']);break}catch(e){}}
+ if(!dk)throw new Error('password');let man;
+ try{man=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(h.manifest.iv),additionalData:enc.encode('manifest')},dk,await slice(file,h.manifest.off,h.manifest.len))))}catch(e){throw new Error('damaged')}
+ if(await sha(JSON.stringify(man.body))!==man.hash)throw new Error('damaged');
+ const c2=counts(man.body.keys);c2.files=man.body.docs.metas.length;c2.fileBytes=man.body.docs.metas.reduce((s,m)=>s+m.size,0);c2.registrations=(man.body.regs||[]).length;
+ if(JSON.stringify(c2)!==JSON.stringify(man.counts))throw new Error('damaged');return man}
+const ERR={damaged:L('This backup file is damaged, incomplete or was changed. Do not use it.','Este archivo de respaldo está dañado, incompleto o fue cambiado. No lo use.'),password:L('That password or recovery key does not open this backup.','Esa contraseña o clave de recuperación no abre este respaldo.'),notbackup:L('That file is not a Wise Kids backup.','Ese archivo no es un respaldo de Wise Kids.'),v1:L('This is an older backup format. Check it in the development app.','Este es un formato de respaldo anterior. Revíselo en la app de desarrollo.')};
+const fname=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `WiseKids-LiveApp-Backup-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.wkbackup`};
+const statHTML=c=>`<div class="grid">${[[L('Children','Niños'),c.children],[L('Check-ins and outs','Entradas y salidas'),c.checkins],[L('Signatures','Firmas'),c.signatures],[L('Payments','Pagos'),c.payments],[L('Daily report notes','Notas de reportes'),c.reports],[L('CCAP children','Niños con CCAP'),c.ccap]].map(x=>`<div class="stat"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>`;
+
+async function render(){const kp=await get('keys','pw');const log=(await all('log')).slice(-8).reverse();
+ document.getElementById('t-title').textContent=L('Backup tool','Herramienta de respaldo');document.getElementById('t-ro').textContent=L('Read only — never changes the app\'s records','Solo lectura — nunca cambia los registros de la app');
+ document.getElementById('langbtn').textContent=ES?'English':'Español';
+ document.getElementById('main').innerHTML=`
+ <section class="panel"><h2>${L('Records from the everyday app on this tablet','Registros de la app diaria en esta tableta')}</h2>
+ ${SNAP.cache?statHTML(C):`<div class="err">${L('No records from the everyday app were found in this browser.','No se encontraron registros de la app diaria en este navegador.')}</div>`}
+ <p class="mute">${L('This page only reads these records. It cannot change, move or delete them.','Esta página solo lee estos registros. No puede cambiarlos, moverlos ni borrarlos.')}</p></section>
+ ${ST.err?`<div class="err" role="alert">${esc(ST.err)}</div>`:''}${ST.ok?`<div class="ok" role="status">${ST.ok}</div>`:''}
+ ${kp?'':`<section class="panel"><h2>${L('1. Create a backup password','1. Crear una contraseña de respaldo')}</h2><p class="mute">${L('You need it to open a backup. Write it on paper and keep it away from the tablet.','La necesita para abrir un respaldo. Anótela en papel y guárdela lejos de la tableta.')}</p>
+ <div class="row"><label>${L('Backup password','Contraseña de respaldo')}<input type="password" id="p1" autocomplete="new-password"></label><label>${L('Type it again','Escríbala otra vez')}<input type="password" id="p2" autocomplete="new-password"></label></div><button class="blue" id="setup" type="button">${L('Create password','Crear contraseña')}</button></section>`}
+ ${ST.rk?`<section class="panel"><h2>${L('Your recovery key','Su clave de recuperación')}</h2><p>${L('If the password is ever lost, this key opens your backups. It is shown only once. Print it or copy it onto paper and keep it locked away from the tablet.','Si alguna vez pierde la contraseña, esta clave abre sus respaldos. Se muestra una sola vez. Imprímala o cópiela en papel y guárdela bajo llave lejos de la tableta.')}</p><div class="key" id="rk">${esc(ST.rk)}</div><div class="row"><button type="button" id="printrk">${L('Print recovery key','Imprimir clave de recuperación')}</button><button class="go" type="button" id="rkdone">${L('I saved it','Ya la guardé')}</button></div></section>`:''}
+ <section class="panel"><h2>${L('2. Make the backup','2. Hacer el respaldo')}</h2><p class="mute">${L('Makes one locked file with the records above. Then move it to the external drive with the Files app.','Hace un archivo protegido con los registros de arriba. Luego páselo al disco externo con la app Archivos.')}</p>
+ <button class="go" id="backup" type="button" ${kp&&SNAP.cache&&!ST.busy?'':'disabled'}>${L('Back up the everyday app\'s records','Respaldar los registros de la app diaria')}</button></section>
+ <section class="panel"><h2>${L('3. Check a backup file','3. Revisar un archivo de respaldo')}</h2><p class="mute">${L('Choose the file on the external drive and type the password or the recovery key. Checking never changes anything.','Elija el archivo en el disco externo y escriba la contraseña o la clave de recuperación. Revisar nunca cambia nada.')}</p>
+ <label>${L('Backup file','Archivo de respaldo')}<input type="file" id="file"></label><label>${L('Password or recovery key','Contraseña o clave de recuperación')}<input type="password" id="secret" autocomplete="off"></label>
+ <button class="blue" id="verify" type="button">${L('Verify backup','Verificar respaldo')}</button>
+ ${ST.checked?`<div class="ok"><b>✓ ${L('This backup is complete and unchanged','Este respaldo está completo y sin cambios')}</b><p>${L('Made','Hecho')} ${esc(new Date(ST.checked.body.created).toLocaleString())}</p>${statHTML(ST.checked.counts)}${JSON.stringify(ST.checked.counts.ids)===JSON.stringify(C.ids)&&SNAP.cache?`<p>${L('It has the same children as this tablet.','Tiene los mismos niños que esta tableta.')}</p>`:''}</div>`:''}</section>
+ <section class="panel"><h2>${L('Moving the file to the external drive','Pasar el archivo al disco externo')}</h2><ol><li>${L('Plug the drive into the iPad.','Conecte el disco al iPad.')}</li><li>${L('Open the Files app, then Downloads.','Abra la app Archivos y luego Descargas.')}</li><li>${L('Press and hold the backup file, tap Move, choose the drive, tap Move.','Mantenga presionado el archivo, toque Mover, elija el disco y toque Mover.')}</li><li>${L('Come back here and use step 3 to check the copy on the drive.','Regrese aquí y use el paso 3 para revisar la copia en el disco.')}</li></ol>
+ <p class="mute">${L('The drive must be exFAT, FAT32 or APFS. A web page cannot copy files to a drive by itself.','El disco debe tener formato exFAT, FAT32 o APFS. Una página web no puede copiar archivos a un disco por sí sola.')}</p></section>
+ ${log.length?`<section class="panel"><h2>${L('Backups made here','Respaldos hechos aquí')}</h2>${log.map(x=>`<div>${esc(new Date(x.at).toLocaleString())} · ${x.children} ${L('children','niños')} · ${x.size} bytes · ${x.verified?'✓':'?'}</div>`).join('')}</section>`:''}`;
+ bind()}
+function bind(){const $=id=>document.getElementById(id);
+ if($('setup'))$('setup').onclick=async()=>{try{ST.rk=await setup($('p1').value,$('p2').value);ST.err=''}catch(e){ST.err=e.message}render()};
+ if($('rkdone'))$('rkdone').onclick=()=>{ST.rk='';render()};
+ if($('printrk'))$('printrk').onclick=()=>{const w=window.open('','_blank');if(w){w.document.write('<title>Recovery key</title><body style="font:20px sans-serif;padding:40px"><h2>Wise Kids Center · backup recovery key</h2><p style="font:28px monospace">'+esc(ST.rk)+'</p></body>');w.document.close();w.print()}};
+ $('backup').onclick=async()=>{ST.busy=true;ST.err='';ST.ok='';render();try{const r=await makeBackup();const kp=await get('keys','pw');let ok=false;try{const m=await openBackup(r.blob,null,kp.k);ok=m.hash===r.hash}catch(e){}
+   const a=document.createElement('a');a.href=URL.createObjectURL(r.blob);a.download=fname();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+   await put('log',{at:Date.now(),children:r.counts.children,size:r.blob.size,verified:ok});
+   const still=window.localStorage.getItem(PROD.cache);ST.ok=(ok?'✓ ':'')+L('Backup saved','Respaldo guardado')+(ok?L(' and checked.',' y revisado.'):'.')+' '+(still===SNAP.cache?L('The everyday app\'s records are unchanged.','Los registros de la app diaria no cambiaron.'):'')}catch(e){ST.err=e.message}ST.busy=false;render()};
+ $('file').onchange=e=>{ST.file=e.target.files[0]||null;ST.checked=null};
+ $('verify').onclick=async()=>{ST.err='';ST.ok='';ST.checked=null;if(!ST.file){ST.err=L('Choose a backup file first.','Primero elija un archivo de respaldo.');return render()}
+   try{ST.checked=await openBackup(ST.file,$('secret').value)}catch(e){ST.err=ERR[e.message]||e.message}render()};
+ $('langbtn').onclick=()=>{location.search=ES?'':'?lang=es'}}
+render();
+window.WKTool={snapshot:()=>SNAP};
+})();
+</script>
+</body>
+</html>
